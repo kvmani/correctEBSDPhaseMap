@@ -7,9 +7,31 @@ random, point by point. You know from chemistry (EDS/WDS, etching, prior knowled
 areas are which phase. You draw those areas as polygons, say which phase each one is, and
 export the same `.ctf` file with corrected phase ids.
 
-| Measured (as indexed) | After correction |
-| --- | --- |
-| ![measured](docs/measured.png) | ![corrected](docs/corrected.png) |
+## The workflow on simulated data
+
+![workflow](docs/workflow.png)
+
+Every panel comes from the real pipeline (`python scripts/make_workflow_figure.py`):
+
+- **(a)–(d) Input.**
+  - (a) The simulated ground truth.
+  - (b) The phase map as the software indexed it: 42 % of indexed points have the wrong
+    phase, because two FCC phases with Δa < 1 % look the same to EBSD.
+  - (c) Band contrast (IQ), which shows the grains.
+  - (d) An EDS Cu map, which shows the chemistry.
+- **(e) Annotation.** The Cu-rich grains are outlined; everything outside is set to
+  Austenite.
+- **(f) Corrected map**, read back from the exported `.ctf`.
+- **(g) Changed points**: the only rows whose Phase field was rewritten.
+- **(h) Result.** Accuracy rises from 58.1 % to 98.3 %.
+
+Most of the remaining errors are Cu points in thin gaps between *neighbouring* traced
+outlines; the rule then sets them to Austenite. Trace a whole colony as one outline
+rather than grain by grain.
+
+The same steps in the editor:
+
+![workflow in the editor](docs/workflow_ui.png)
 
 ## Guarantees
 
@@ -72,7 +94,8 @@ the "chemistry".
    Change the order with ▲ ▼ or `[` `]`. A region set to **Measured (restore)** cuts a hole
    that keeps the measured phase.
 5. **Shortcut for a matrix phase.** Set *Outside all regions* to the matrix phase. You then
-   only need to draw the other phase.
+   only need to draw the other phase. Trace whole colonies as one outline; gaps between
+   neighbouring outlines fall to the rule.
 6. **Undo / redo** (`Ctrl+Z`, `Ctrl+Y`) covers every change: drawing, editing, phase
    choices, order, rules and loading a session.
 7. **Export** (`Ctrl+E`) downloads `<name>_phasecorrected.ctf`. A message reports how many
@@ -115,9 +138,9 @@ different file unless you pass `--ignore-sha`, and it never overwrites the input
 ## Tests
 
 ```bash
-python -m pip install pytest httpx ruff
-python -m pytest            # 64 tests
-python -m ruff check src tests
+python -m pip install -e ".[dev]"
+python -m pytest            # whole suite, about 15 s
+python -m ruff check src tests scripts
 ```
 
 | File | What it checks |
@@ -127,10 +150,22 @@ python -m ruff check src tests
 | `tests/test_js_parity.py` | Runs the browser's `raster.js` in Node: spans for 300 random polygons, and the whole corrected map, hash and per-region counts for a 115-region session. All must equal the Python results exactly. |
 | `tests/test_api.py` | Upload, phase bytes, image layers, pixel readout, export (checked against the ground truth), refusal on a browser/server mismatch, bad files and sessions. |
 | `tests/test_cli_and_imaging.py` | `demo` / `info` / `apply` end to end, overwrite and foreign-session refusal, IPF colours of `<001>`, `<101>` and `<111>`. |
+| `tests/test_docs_and_examples.py` | The session JSON schema; that the shipped example still equals the generator's output; that every path named in the documents exists; the workflow-figure script. |
 | `tests/test_browser_e2e.py` | Drives the real UI in Chromium (Playwright for Node). Covers every tool, corner editing, moving, nudging, undo and redo, the keyboard, overlap order, rules, display toggles, the reference image, save, export, autosave restore after reload and loading a session in a fresh profile. The exported file must equal the Python core's output byte for byte. Skipped if Node Playwright is missing. |
 
 Performance (1400 × 1000 points, 91 MB file): reading takes 2.4 s and writing 1 s. Redrawing
 while dragging a corner with 30 regions takes about 50 ms.
+
+## For contributors and agents
+
+| Document | Contents |
+| --- | --- |
+| [AGENTS.md](AGENTS.md) | Working contract: cardinal rules, commands, which tests to run, definition of done, pitfalls |
+| [SPECIFICATIONS.md](SPECIFICATIONS.md) | Requirements (R-…) and invariants (INV-…), with a traceability matrix to the tests |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Data flow, module responsibilities, design decisions, extension points |
+| [docs/session.schema.json](docs/session.schema.json) | JSON Schema of session files |
+| [docs/development/active_task_progress.md](docs/development/active_task_progress.md) | Progress ledger |
+| [CHANGELOG.md](CHANGELOG.md) | Changes per version |
 
 ## Layout
 

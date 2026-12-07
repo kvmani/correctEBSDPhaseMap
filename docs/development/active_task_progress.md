@@ -1,0 +1,63 @@
+# Active task progress (ledger)
+
+This is the resumable record of work in progress. Update it before long work and in the
+same commit as the work it describes. Newest entries go first. A new session must be able
+to continue from this file and the git history alone.
+
+Template for a new entry:
+
+```
+## YYYY-MM-DD: <goal>
+- Owner / agent:
+- Plan:
+- Done (commits):
+- Evidence (commands run, results):
+- Decisions:
+- Blockers / open questions:
+- Next step:
+```
+
+---
+
+## 2026-12-07: Workflow figures and contributor documentation
+
+- **Owner / agent:** owner request, implemented by Claude Code.
+- **Goal:** illustrate the whole workflow on simulated data; add AGENTS.md,
+  SPECIFICATIONS.md, an architecture note, a session schema, this ledger and a changelog;
+  publish to `main`.
+- **Done:**
+  - `scripts/make_workflow_figure.py` → `docs/workflow.png`. It runs the real pipeline
+    (simulate → simulated hand annotation → `correct_ctf` → read the exported bytes back).
+  - `docs/workflow_ui.png`: four real editor screenshots (Playwright).
+  - `examples/simulated_two_fcc.annotation.phasefix.json`.
+  - `docs/session.schema.json`.
+  - `tests/test_docs_and_examples.py`: schema, example drift, paths named in the
+    documents, figure script.
+- **Evidence:**
+  - Workflow numbers on the default demo: 58.1 % of indexed points correct as indexed,
+    98.27 % after the annotation. 16,220 rows rewritten; 666 points remain wrong, of
+    which 596 are Cu points left in thin gaps between neighbouring traced outlines that
+    the "outside → Austenite" rule filled.
+  - `python -m pytest`: 73 passed, 0 skipped (the Playwright journey ran); `ruff check src tests scripts`: clean.
+- **Decision:** the remaining-error caption was first written as "all at traced edges".
+  Checking showed only 141 of 666 errors are within 2 px of a phase boundary; the real
+  cause is the gaps. The caption was changed to say that, and SPECIFICATIONS.md §10 lists
+  "merge adjacent polygons" as a planned extension.
+- **Next step:** owner review. Candidate work is in SPECIFICATIONS.md §10.
+
+## 2026-12-07: First version of the tool
+
+- **Done:** commit `19c64f3`.
+  - CTF reader/writer that changes only the Phase field.
+  - Region model with the pixel-centre rule in Python and JavaScript.
+  - FastAPI server and browser editor (Polygon, Freehand, Rectangle, Select/edit; phase
+    menu; undo/redo; autosave; sessions; export with a hash check).
+  - CLI (`serve`, `apply`, `info`, `demo`).
+  - Simulated two-phase FCC data.
+  - 64 tests, including a Playwright journey.
+- **Evidence:**
+  - `python -m pytest`: 64 passed; `ruff`: clean.
+  - Benchmark (R-NF-1), 1400 × 1000 points (91 MB): read 2.4 s, correct and write 1.0 s,
+    IPF layer 0.37 s. Browser: `applySession` 31 ms with 30 regions; full refresh
+    including the overlay 52 ms.
+- **Decisions:** D1–D8 in `docs/ARCHITECTURE.md`.

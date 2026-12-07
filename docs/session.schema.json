@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kvmani/correctEBSDPhaseMap/docs/session.schema.json",
+  "title": "EBSD phase-correction session (version 1)",
+  "description": "Regions drawn on one EBSD map and the phase each region assigns. Structural contract only; regions.validate_session additionally checks phase ids against the map's header and the map size. See SPECIFICATIONS.md section 5.",
+  "type": "object",
+  "required": ["regions"],
+  "properties": {
+    "format": { "const": "ebsd-phasefix-session" },
+    "version": { "type": "integer", "minimum": 1, "maximum": 1 },
+    "ctf": {
+      "type": "object",
+      "description": "The map the session was drawn on.",
+      "properties": {
+        "name": { "type": "string" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "options": {
+      "type": "object",
+      "properties": {
+        "unannotated": {
+          "description": "Phase id given to eligible points outside every region; null keeps the measured phase.",
+          "type": ["integer", "null"], "minimum": 0, "maximum": 254
+        },
+        "include_unindexed": {
+          "description": "Whether measured phase-0 (not indexed) points may be changed.",
+          "type": "boolean"
+        }
+      }
+    },
+    "regions": {
+      "description": "Applied in list order; a later region overrides an earlier one where they overlap.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["points"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "phase": {
+            "description": "Phase id (0 = not indexed), null = unassigned (no effect), \"measured\" = restore the measured phase.",
+            "oneOf": [
+              { "type": "integer", "minimum": 0, "maximum": 254 },
+              { "type": "null" },
+              { "const": "measured" }
+            ]
+          },
+          "points": {
+            "description": "Polygon corners [x, y] in image pixel coordinates; pixel (i, j) covers [i, i+1] x [j, j+1].",
+            "type": "array",
+            "minItems": 3,
+            "items": {
+              "type": "array",
+              "prefixItems": [{ "type": "number" }, { "type": "number" }],
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        }
+      }
+    },
+    "display": {
+      "description": "Editor display preferences (phase colours). Ignored by the core.",
+      "type": "object"
+    },
+    "saved_at": { "type": "string" }
+  }
+}
