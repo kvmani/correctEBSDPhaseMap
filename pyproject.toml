@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ebsd-phasefix"
+dynamic = ["version"]
+description = "Correct EBSD phase maps (Oxford .ctf) by drawing regions and assigning their true phase."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "kvmani" }]
+dependencies = [
+    "numpy>=1.24",
+    "pillow>=10.0",
+    "fastapi>=0.110",
+    "uvicorn>=0.27",
+    "python-multipart>=0.0.9",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4", "httpx>=0.25", "ruff>=0.4"]
+
+[project.scripts]
+ebsd-phasefix = "ebsd_phasefix.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "ebsd_phasefix._version.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+ebsd_phasefix = ["web/*.html", "web/static/*", "web/static/js/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["B008"]

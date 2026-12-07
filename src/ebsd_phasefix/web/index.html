@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EBSD Phase Corrector</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">EBSD Phase Corrector</div>
+    <button id="btn-open" title="Open an Oxford .ctf file (or drop it on the window)">Open .ctf…</button>
+    <input id="file-ctf" type="file" accept=".ctf,.CTF" hidden>
+    <span id="file-name" class="file-name">No map open</span>
+    <div class="spacer"></div>
+    <button id="btn-undo" title="Undo (Ctrl+Z)" disabled>↶ Undo</button>
+    <button id="btn-redo" title="Redo (Ctrl+Y or Ctrl+Shift+Z)" disabled>↷ Redo</button>
+    <span class="sep"></span>
+    <button id="btn-load-session" title="Load a saved session (.json) for this map" disabled>Load session…</button>
+    <input id="file-session" type="file" accept=".json,application/json" hidden>
+    <button id="btn-save-session" title="Download the regions and settings as a session file (Ctrl+S)" disabled>Save session</button>
+    <button id="btn-export" class="primary" title="Download the .ctf with corrected phase ids (Ctrl+E)" disabled>Export corrected .ctf</button>
+    <button id="btn-help" title="Help and shortcuts (?)">?</button>
+  </header>
+
+  <main class="layout">
+    <nav class="toolbar" id="toolbar" aria-label="Tools"></nav>
+
+    <section class="stage" id="stage">
+      <div class="dropzone" id="dropzone">
+        <h2>Open an EBSD map</h2>
+        <p>Drop an Oxford <code>.ctf</code> file here, or use <b>Open .ctf…</b></p>
+        <p class="muted">The file is read by the local server on this computer; nothing is uploaded elsewhere.</p>
+      </div>
+      <div class="picker" id="picker" hidden role="dialog" aria-label="Assign phase"></div>
+    </section>
+
+    <aside class="panel">
+      <section>
+        <h3>Phases <span class="muted small">(measured → corrected)</span></h3>
+        <table class="phase-table" id="phase-table"></table>
+      </section>
+
+      <section>
+        <h3>Display</h3>
+        <label class="row">Background
+          <select id="sel-layer"></select>
+        </label>
+        <div class="row"><button id="btn-ref" title="Show an image of the same area (e.g. an EDS element map) behind the phases. Display only; it must cover exactly the mapped area.">Add reference image (EDS…)</button>
+          <input id="file-ref" type="file" accept="image/*" hidden></div>
+        <div class="row seg" id="overlay-mode" title="M toggles measured / corrected, O hides the phase colours">
+          <span>Phase colours</span>
+          <label><input type="radio" name="ov" value="corrected" checked> Corrected</label>
+          <label><input type="radio" name="ov" value="measured"> Measured</label>
+          <label><input type="radio" name="ov" value="off"> Off</label>
+        </div>
+        <label class="row">Opacity <input id="rng-opacity" type="range" min="0" max="100" value="45"><span id="lbl-opacity">45%</span></label>
+        <label class="row">Brightness <input id="rng-bright" type="range" min="30" max="250" value="100"></label>
+        <label class="row">Contrast <input id="rng-contrast" type="range" min="30" max="300" value="100"></label>
+        <label class="row check"><input id="chk-outlines" type="checkbox" checked> Region outlines and names (H)</label>
+      </section>
+
+      <section>
+        <h3>Rules</h3>
+        <label class="row">Outside all regions
+          <select id="sel-unannotated"></select>
+        </label>
+        <label class="row check" title="Phase 0 points have no orientation solution. Giving them a phase writes a phase id on a point whose Euler angles are 0.">
+          <input id="chk-unindexed" type="checkbox"> Also give a phase to non-indexed points (phase 0)
+        </label>
+        <p class="muted small">Where regions overlap, the one higher in the list below wins (▲ ▼ or [ ] change the order).</p>
+      </section>
+
+      <section class="regions-section">
+        <h3>Regions <span id="region-count" class="muted small"></span></h3>
+        <ol class="region-list" id="region-list"></ol>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="statusbar">
+    <span id="hint" class="hint"></span>
+    <span id="readout" class="readout"></span>
+    <span id="zoom" class="zoom"></span>
+  </footer>
+
+  <dialog id="help-dialog">
+    <form method="dialog"><button class="close" aria-label="Close">✕</button></form>
+    <h2>How to correct a phase map</h2>
+    <ol>
+      <li><b>Open</b> the <code>.ctf</code> file exported by the acquisition software.</li>
+      <li>Choose a <b>background</b> that shows the microstructure (band contrast / IQ, IPF, …) or add a <b>reference image</b> such as an EDS element map of the same area, and set the phase-colour <b>opacity</b> so you can see both.</li>
+      <li><b>Draw</b> a region around an area whose true phase you know (e.g. from EDS/chemistry) with the Polygon, Freehand or Rectangle tool. When it closes, pick its phase.</li>
+      <li><b>Adjust</b> with the Select tool: drag corners, drag an edge to add a corner, right-click a corner to remove it, drag the region to move it. Click a region to change its phase.</li>
+      <li>Optionally set <b>Outside all regions</b> to a phase (e.g. the matrix) and draw only the other phase; use a region set to <i>Measured</i> to cut a hole.</li>
+      <li><b>Export</b> the corrected <code>.ctf</code>. Only the Phase column of the changed rows differs from the original file; everything else is byte-identical. Save the session to continue or reproduce the correction later.</li>
+    </ol>
+    <h3>Shortcuts</h3>
+    <table class="keys">
+      <tr><td>V P L R</td><td>Select · Polygon · Freehand · Rectangle tool</td></tr>
+      <tr><td>Space + drag, middle drag, scroll</td><td>Pan, zoom</td></tr>
+      <tr><td>F · + / −</td><td>Fit to window · zoom in / out</td></tr>
+      <tr><td>1 … 9 · 0</td><td>Give the selected region phase 1…9 · not indexed (0)</td></tr>
+      <tr><td>K · U</td><td>Selected region restores the measured phase · unassigned (no effect)</td></tr>
+      <tr><td>Enter · Backspace · Esc</td><td>Close polygon · remove last corner · cancel / deselect</td></tr>
+      <tr><td>Del</td><td>Delete selected region</td></tr>
+      <tr><td>Arrows (Shift: ×10)</td><td>Nudge selected region by one pixel</td></tr>
+      <tr><td>[ · ]</td><td>Move selected region down / up the list (lower / higher priority)</td></tr>
+      <tr><td>Tab</td><td>Select next region</td></tr>
+      <tr><td>Alt + click</td><td>Select the region underneath the selected one</td></tr>
+      <tr><td>M · O · H</td><td>Measured / corrected colours · colours on / off · outlines on / off</td></tr>
+      <tr><td>Ctrl+Z · Ctrl+Y</td><td>Undo · redo (every change, including rules and loads)</td></tr>
+      <tr><td>Ctrl+S · Ctrl+E</td><td>Save session · export corrected .ctf</td></tr>
+    </table>
+    <p class="muted small">Work is autosaved in this browser for each file (by its SHA-256) and offered back when you reopen the same file.</p>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/static/js/main.js"></script>
+</body>
+</html>

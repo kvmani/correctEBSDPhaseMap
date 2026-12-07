@@ -1,0 +1,156 @@
+# EBSD Phase Corrector
+
+Correct the **phase assignment** of an EBSD map whose phases EBSD cannot tell apart.
+The tool is built for two (or three) closely related phases that are both FCC with slightly
+different lattice parameters. The indexing software then assigns them more or less at
+random, point by point. You know from chemistry (EDS/WDS, etching, prior knowledge) which
+areas are which phase. You draw those areas as polygons, say which phase each one is, and
+export the same `.ctf` file with corrected phase ids.
+
+| Measured (as indexed) | After correction |
+| --- | --- |
+| ![measured](docs/measured.png) | ![corrected](docs/corrected.png) |
+
+## Guarantees
+
+- **Only the Phase field changes.** The exported `.ctf` keeps the header, column order,
+  separators, number formatting, line endings (CRLF or LF) and every other field
+  byte for byte. Only the rows whose phase changes are touched. Exporting with no changes
+  reproduces the original file exactly.
+- **What you see is what is written.** The browser preview and the exported file use the same
+  pixel rule, implemented once in JavaScript and once in Python, and checked to agree
+  bit for bit by the tests. On every export the server recomputes the corrected map and
+  compares it with the browser's. If they differ, nothing is exported.
+- **Rows are matched by their X, Y coordinates**, not by their position in the file. Grid
+  cells with no data row are never written.
+- **Non-indexed points (phase 0) stay non-indexed** unless you tick *Also give a phase to
+  non-indexed points*. Their Euler angles are 0, so they are left alone by default.
+- **Euler angles, MAD, BC, BS and all other columns are never changed.** Both phases are
+  FCC, so an orientation stays valid when the phase id changes.
+
+## Install and run
+
+```bash
+python -m pip install -r requirements.txt          # numpy, pillow, fastapi, uvicorn, python-multipart
+PYTHONPATH=src python -m ebsd_phasefix serve my_map.ctf
+```
+
+This opens <http://127.0.0.1:5080/> in your browser with the map loaded. You can also open or
+drop any other `.ctf` file in the page. Alternatively, `python -m pip install .` provides an
+`ebsd-phasefix` command. Everything runs on your computer; files are not uploaded anywhere.
+
+To try it without data, use the simulated two-phase FCC map shipped in `examples/`:
+
+```bash
+PYTHONPATH=src python -m ebsd_phasefix serve examples/simulated_two_fcc.ctf
+```
+
+Then use **Add reference image (EDS…)** with `examples/simulated_two_fcc_eds_Cu.png` to see
+the "chemistry".
+
+## Workflow
+
+1. **Look.** Set *Background* to band contrast (IQ), band slope, MAD, IPF-Z (cubic) or Euler
+   colours. You can also add a **reference image** of the same area, for example an EDS
+   element map. Set the *Opacity* of the phase colours so you see both. `M` flips between
+   measured and corrected colours, and `O` turns the colours off.
+2. **Draw** a region around an area of known phase:
+   - **Polygon** (`P`): click the corners, or hold the button and trace. Close with a
+     double-click, `Enter`, or by clicking the first corner.
+   - **Freehand** (`L`): draw while holding the button.
+   - **Rectangle** (`R`): drag a box.
+
+   When the region closes, a menu asks which phase it is. Click a phase or press its number.
+3. **Adjust** with **Select** (`V`):
+   - Drag a corner to move it.
+   - Drag an edge to add a corner.
+   - Right-click (or `Alt`+click) a corner to remove it.
+   - Drag the region to move it; the arrow keys nudge it by 1 pixel (`Shift` + arrow: 10).
+
+   Click a region to change its phase. `Del` deletes it.
+4. **Overlaps and holes.** Where regions overlap, the one higher in the *Regions* list wins.
+   Change the order with ▲ ▼ or `[` `]`. A region set to **Measured (restore)** cuts a hole
+   that keeps the measured phase.
+5. **Shortcut for a matrix phase.** Set *Outside all regions* to the matrix phase. You then
+   only need to draw the other phase.
+6. **Undo / redo** (`Ctrl+Z`, `Ctrl+Y`) covers every change: drawing, editing, phase
+   choices, order, rules and loading a session.
+7. **Export** (`Ctrl+E`) downloads `<name>_phasecorrected.ctf`. A message reports how many
+   points changed from which phase to which.
+8. **Save session** (`Ctrl+S`) downloads the regions and rules as `<name>.phasefix.json`.
+   Load it again later to continue. Work is also autosaved in the browser for each file,
+   identified by its SHA-256, and offered back when you reopen the same file.
+
+Press `?` in the app for the full list of shortcuts.
+
+## Command line
+
+```bash
+ebsd-phasefix serve [file.ctf ...] [--port 5080] [--host 127.0.0.1] [--no-browser]
+ebsd-phasefix info file.ctf                    # size, step, phases and point counts
+ebsd-phasefix apply file.ctf session.json [-o out.ctf] [--ignore-sha]
+ebsd-phasefix demo out.ctf [--width 240 --height 180 --grains 110 --seed 7] [--truth-session truth.json]
+```
+
+`apply` reproduces an export without the browser. It refuses a session drawn on a
+different file unless you pass `--ignore-sha`, and it never overwrites the input file.
+
+## Simulated test data
+
+`ebsd-phasefix demo` writes a realistic test case:
+
+- A Voronoi grain structure with "Austenite" (a = 3.590 Å) and a "Cu-rich FCC" phase
+  (a = 3.620 Å, both Fm-3m). The second phase forms colonies of whole grains.
+- Measured phases are biased coin tosses per grain, so about 40 % of the indexed points
+  are wrong. This is the situation the tool is meant for.
+- About 11 % of the points are not indexed: many grain-boundary points, random points and a
+  contamination patch.
+- Per-grain orientations with small scatter. Band contrast drops at boundaries and is
+  slightly higher in the second phase.
+- A ground-truth image (`_truth.png`), a simulated noisy, blurred EDS Cu map
+  (`_eds_Cu.png`) and, on request, a session that assigns every grain correctly.
+
+`examples/` contains one generated with the defaults.
+
+## Tests
+
+```bash
+python -m pip install pytest httpx ruff
+python -m pytest            # 64 tests
+python -m ruff check src tests
+```
+
+| File | What it checks |
+| --- | --- |
+| `tests/test_ctf.py` | Parsing and byte-identical round-trips: tab and space separators, CRLF and LF, rows in any order, missing grid cells, non-ASCII bytes, 3 phases. Only the Phase field of changed rows differs. Malformed files are refused with a reason. |
+| `tests/test_regions.py` | The pixel rule against an independent brute-force test on random concave and self-intersecting polygons. Overlap order, *measured* holes, unassigned regions, phase-0 and missing-cell rules, *outside all regions*. The ground truth is recovered exactly from correct polygons, both with full annotation and with the matrix shortcut. Session validation. |
+| `tests/test_js_parity.py` | Runs the browser's `raster.js` in Node: spans for 300 random polygons, and the whole corrected map, hash and per-region counts for a 115-region session. All must equal the Python results exactly. |
+| `tests/test_api.py` | Upload, phase bytes, image layers, pixel readout, export (checked against the ground truth), refusal on a browser/server mismatch, bad files and sessions. |
+| `tests/test_cli_and_imaging.py` | `demo` / `info` / `apply` end to end, overwrite and foreign-session refusal, IPF colours of `<001>`, `<101>` and `<111>`. |
+| `tests/test_browser_e2e.py` | Drives the real UI in Chromium (Playwright for Node). Covers every tool, corner editing, moving, nudging, undo and redo, the keyboard, overlap order, rules, display toggles, the reference image, save, export, autosave restore after reload and loading a session in a fresh profile. The exported file must equal the Python core's output byte for byte. Skipped if Node Playwright is missing. |
+
+Performance (1400 × 1000 points, 91 MB file): reading takes 2.4 s and writing 1 s. Redrawing
+while dragging a corner with 30 regions takes about 50 ms.
+
+## Layout
+
+```
+src/ebsd_phasefix/
+  ctf.py        read / rewrite .ctf (only the Phase field changes)
+  regions.py    session format, pixel rule, applying regions, export report
+  imaging.py    background layers (BC, BS, MAD, IPF-Z, Euler)
+  app.py        local FastAPI server
+  cli.py        serve / apply / info / demo
+  demo.py       simulated two-phase FCC map
+  web/          the editor (plain ES modules, no build step)
+    static/js/raster.js   pixel rule, mirrored from regions.py
+    static/js/viewer.js   canvas, pan/zoom and region tools (adapted from OnlineAnnotator)
+    static/js/main.js     panels, phase menu, undo/redo, autosave, export
+```
+
+## Limits
+
+- Oxford / HKL Channel 5 `.ctf` files on a square grid. Hexagonal grids and `.ang` / `.h5oina`
+  files are not supported yet.
+- Reference images are display aids only. They must cover exactly the mapped area; they are
+  stretched to it and a warning appears if the aspect ratio differs.
