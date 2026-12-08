@@ -46,6 +46,11 @@ def test_unedited_export_is_byte_identical(path):
 
 def test_ctf_and_ang_describe_the_same_points(maps):
     c, a = maps
+    # Both crops start at (0, 0) and give every point the same X, Y.
+    for m in (c, a):
+        assert m.column("X").min() == 0 and m.column("Y").min() == 0
+    np.testing.assert_array_equal(a.grid("X")[: c.height], c.grid("X"))
+    np.testing.assert_array_equal(a.grid("Y")[: c.height], c.grid("Y"))
     h, ok = c.height, c.phase_grid() > 0
     np.testing.assert_array_equal(a.phase_grid()[:h], c.phase_grid())
     np.testing.assert_array_equal(a.grid("IQ")[:h], c.grid("BC"))

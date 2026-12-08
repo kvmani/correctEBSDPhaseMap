@@ -9,7 +9,7 @@ All notable changes are listed here. The format follows
 
 ### Added
 - `tests/data/real/`: owner-supplied measured data (a Si + 3C-SiC area as an Oxford `.ctf`
-  crop and the matching OIM `.ang`) with an assumed annotation, and
+  crop, with X/Y shifted to start at 0, and the matching OIM `.ang`) with an assumed annotation, and
   `tests/test_real_data.py`, which pins reading, byte-identical round trips and corrections
   for both formats.
 - README section *Working over several sittings*; the browser journey now continues a

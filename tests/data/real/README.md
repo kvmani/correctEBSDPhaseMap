@@ -6,7 +6,7 @@ Measured data shared by the repository owner for testing, added at their request
 | File | What it is |
 | --- | --- |
 | `si_sic_crop.ang` | EDAX/TSL OIM export of a cropped area, **unchanged** (originally `cropped data.ang`). |
-| `si_sic_crop.ctf` | The same area cut from the Oxford map `CB_Bigger aera Specimen 1 Site 2 Map Data 2.ctf` (292 × 248 points, 0.5 µm). Grid cells x 26–101, y 80–162. The data lines are copied byte for byte (their X/Y keep the original coordinates); only the `XCells` / `YCells` header values were changed, to 76 and 83. |
+| `si_sic_crop.ctf` | The same area cut from the Oxford map `CB_Bigger aera Specimen 1 Site 2 Map Data 2.ctf` (292 × 248 points, 0.5 µm). Grid cells x 26–101, y 80–162 of that map. In each data line only X and Y were changed: shifted so the crop starts at (0, 0) like the `.ang`, written with the original four decimals. Every other field is copied byte for byte. In the header only `XCells` / `YCells` changed, to 76 and 83. |
 | `si_sic_crop.assumed.phasefix.json` | An **assumed** annotation, not ground truth: the outline of the dark, twinned SiC particle traced on band contrast; everything else is set to Silicon. It applies to both files. |
 
 Phases: 1 = Silicon (a = 5.431 Å), 2 = 3C-SiC (a = 4.358 Å); 0 = not indexed. As
