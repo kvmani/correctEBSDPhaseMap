@@ -10,7 +10,7 @@
     "version": { "type": "integer", "minimum": 1, "maximum": 1 },
     "ctf": {
       "type": "object",
-      "description": "The map the session was drawn on.",
+      "description": "The map the session was drawn on (.ctf or .ang; the key is named ctf for history).",
       "properties": {
         "name": { "type": "string" },
         "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },

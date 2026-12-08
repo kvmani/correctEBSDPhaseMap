@@ -7,7 +7,7 @@ agent-instruction file: `CLAUDE.md` just points here.
 **What the tool does.** It corrects the phase ids in an EBSD map whose phases indexing
 cannot tell apart, typically two FCC phases whose lattice parameters differ by under 1 %.
 A person draws polygons on the map and says which phase each one is. The tool then
-rewrites the `.ctf` file so that the Phase field is the only thing that changes. Corrected
+rewrites the `.ctf` (Oxford) or `.ang` (EDAX/TSL) file so that the Phase field is the only thing that changes. Corrected
 maps go into phase fractions, grain statistics and publications. **Treat it as a measuring
 instrument:** a wrong phase id that nobody notices is worse than a refusal.
 
@@ -29,10 +29,12 @@ every test passes.
 1. **Only the Phase field changes.** An export must be identical to the input file except
    for the Phase field of rows whose phase changed. This covers the header, the column
    order, separators, number text, line endings (CRLF/LF) and Latin-1 bytes.
-   - Never reformat, re-serialise or "clean" a CTF. Exporting with no edits must
+   - Never reformat, re-serialise or "clean" a map file. Exporting with no edits must
      reproduce the input exactly.
-   - All CTF reading and writing lives in `src/ebsd_phasefix/ctf.py`. No other module
-     parses or writes CTF text.
+   - Map files are read only in `src/ebsd_phasefix/ctf.py` (`.ctf`, plus the shared grid
+     checks in `build_map`) and `src/ebsd_phasefix/ang.py` (`.ang`); `mapfile.read_map`
+     picks one by content. Writing lives only in `CtfFile.write_bytes`. No other module
+     parses or writes map text.
 2. **One pixel rule, two identical implementations.** A pixel belongs to a polygon when its
    centre (i + 0.5, j + 0.5) is inside it, by the even-odd rule.
    - The rule exists in `src/ebsd_phasefix/regions.py` (authoritative, used for export) and
@@ -65,7 +67,9 @@ every test passes.
 
 | Path | Responsibility |
 | --- | --- |
-| `src/ebsd_phasefix/ctf.py` | Parse `.ctf` → arrays; write back by changing only the Phase field |
+| `src/ebsd_phasefix/ctf.py` | Parse `.ctf` → arrays; shared grid mapping (`build_map`); write back by changing only the Phase field |
+| `src/ebsd_phasefix/ang.py` | Parse EDAX/TSL `.ang` into the same `CtfFile` (Euler in radians, right-aligned phase field) |
+| `src/ebsd_phasefix/mapfile.py` | `read_map`: open a `.ctf` or `.ang`, chosen by content |
 | `src/ebsd_phasefix/regions.py` | Session format and validation, pixel rule, applying regions, export report, `phase_hash` |
 | `src/ebsd_phasefix/imaging.py` | Display layers (BC, BS, MAD, IPF-Z, Euler); never touches phase data |
 | `src/ebsd_phasefix/app.py` | Local FastAPI server: upload, phase bytes, layers, pixel readout, preview, export |
@@ -96,7 +100,7 @@ the test is skipped, and you must say so when you report the work.
 
 | You changed | Run at least |
 | --- | --- |
-| `ctf.py` | `tests/test_ctf.py`, `tests/test_api.py` |
+| `ctf.py`, `ang.py`, `mapfile.py` | `tests/test_ctf.py`, `tests/test_ang.py`, `tests/test_api.py` |
 | `regions.py` or `raster.js` | `tests/test_regions.py`, `tests/test_js_parity.py`, `tests/test_api.py` |
 | `viewer.js`, `main.js`, `index.html`, `app.css` | `tests/test_browser_e2e.py`, then open the editor and look at it |
 | `app.py`, `cli.py`, `imaging.py` | `tests/test_api.py`, `tests/test_cli_and_imaging.py` |

@@ -9,8 +9,8 @@
 <body>
   <header class="topbar">
     <div class="brand">EBSD Phase Corrector</div>
-    <button id="btn-open" title="Open an Oxford .ctf file (or drop it on the window)">Open .ctf…</button>
-    <input id="file-ctf" type="file" accept=".ctf,.CTF" hidden>
+    <button id="btn-open" title="Open an Oxford .ctf or EDAX/TSL .ang file (or drop it on the window)">Open map…</button>
+    <input id="file-ctf" type="file" accept=".ctf,.CTF,.ang,.ANG" hidden>
     <span id="file-name" class="file-name">No map open</span>
     <div class="spacer"></div>
     <button id="btn-undo" title="Undo (Ctrl+Z)" disabled>↶ Undo</button>
@@ -19,7 +19,7 @@
     <button id="btn-load-session" title="Load a saved session (.json) for this map" disabled>Load session…</button>
     <input id="file-session" type="file" accept=".json,application/json" hidden>
     <button id="btn-save-session" title="Download the regions and settings as a session file (Ctrl+S)" disabled>Save session</button>
-    <button id="btn-export" class="primary" title="Download the .ctf with corrected phase ids (Ctrl+E)" disabled>Export corrected .ctf</button>
+    <button id="btn-export" class="primary" title="Download the map file (.ctf or .ang, as opened) with corrected phase ids (Ctrl+E)" disabled>Export corrected file</button>
     <button id="btn-help" title="Help and shortcuts (?)">?</button>
   </header>
 
@@ -29,7 +29,7 @@
     <section class="stage" id="stage">
       <div class="dropzone" id="dropzone">
         <h2>Open an EBSD map</h2>
-        <p>Drop an Oxford <code>.ctf</code> file here, or use <b>Open .ctf…</b></p>
+        <p>Drop an Oxford <code>.ctf</code> or EDAX/TSL <code>.ang</code> file here, or use <b>Open map…</b></p>
         <p class="muted">The file is read by the local server on this computer; nothing is uploaded elsewhere.</p>
       </div>
       <div class="picker" id="picker" hidden role="dialog" aria-label="Assign phase"></div>
@@ -88,12 +88,12 @@
     <form method="dialog"><button class="close" aria-label="Close">✕</button></form>
     <h2>How to correct a phase map</h2>
     <ol>
-      <li><b>Open</b> the <code>.ctf</code> file exported by the acquisition software.</li>
+      <li><b>Open</b> the <code>.ctf</code> (Oxford) or <code>.ang</code> (EDAX/TSL, square grid) file exported by the acquisition software.</li>
       <li>Choose a <b>background</b> that shows the microstructure (band contrast / IQ, IPF, …) or add a <b>reference image</b> such as an EDS element map of the same area, and set the phase-colour <b>opacity</b> so you can see both.</li>
       <li><b>Draw</b> a region around an area whose true phase you know (e.g. from EDS/chemistry) with the Polygon, Freehand or Rectangle tool. When it closes, pick its phase.</li>
       <li><b>Adjust</b> with the Select tool: drag corners, drag an edge to add a corner, right-click a corner to remove it, drag the region to move it. Click a region to change its phase.</li>
       <li>Optionally set <b>Outside all regions</b> to a phase (e.g. the matrix) and draw only the other phase; use a region set to <i>Measured</i> to cut a hole.</li>
-      <li><b>Export</b> the corrected <code>.ctf</code>. Only the Phase column of the changed rows differs from the original file; everything else is byte-identical. Save the session to continue or reproduce the correction later.</li>
+      <li><b>Export</b> the corrected file, in the same format. Only the Phase column of the changed rows differs from the original file; everything else is byte-identical. Save the session to continue or reproduce the correction later.</li>
     </ol>
     <h3>Shortcuts</h3>
     <table class="keys">
@@ -110,7 +110,7 @@
       <tr><td>Alt + click</td><td>Select the region underneath the selected one</td></tr>
       <tr><td>M · O · H</td><td>Measured / corrected colours · colours on / off · outlines on / off</td></tr>
       <tr><td>Ctrl+Z · Ctrl+Y</td><td>Undo · redo (every change, including rules and loads)</td></tr>
-      <tr><td>Ctrl+S · Ctrl+E</td><td>Save session · export corrected .ctf</td></tr>
+      <tr><td>Ctrl+S · Ctrl+E</td><td>Save session · export corrected file</td></tr>
     </table>
     <p class="muted small">Work is autosaved in this browser for each file (by its SHA-256) and offered back when you reopen the same file.</p>
   </dialog>

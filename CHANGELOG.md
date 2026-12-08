@@ -8,6 +8,21 @@ All notable changes are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- EDAX/TSL `.ang` input and output (SPECIFICATIONS.md §4a, R-ANG-1…5): `ang.py` reads the
+  `#` header and data into the same `CtfFile` structure; the export rewrites only the
+  right-aligned Phase field, keeps the `.ang` format and name `<stem>_phasecorrected.ang`.
+  Square grids only; hexagonal grids and ambiguous single-phase files are refused.
+  `mapfile.read_map` chooses the reader by content (server, CLI, editor).
+- Background layers for `.ang`: image quality (IQ), confidence index (CI) and Fit; IPF-Z and
+  Euler colours from radians.
+- `tests/test_ang.py`, `.ang` cases in `test_api.py`, `test_cli_and_imaging.py` and the
+  browser journey (62 checks).
+
+### Changed
+- Editor buttons read *Open map…* and *Export corrected file*; the open dialog accepts
+  `.ctf` and `.ang`.
+- `ctf.build_map` now holds the data parsing and grid mapping shared by both readers.
+- `info` prints the format and labels phase symmetry generically.
 - `scripts/make_workflow_figure.py` and `docs/workflow.png`: the whole workflow on
   simulated data (ground truth, as indexed, IQ, EDS, annotation, corrected, changed points,
   accuracy).

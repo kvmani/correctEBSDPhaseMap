@@ -56,3 +56,28 @@ def test_layers_shapes(ctf):
     ipf = render_layer(ctf, "ipf")
     assert ipf.shape == (180, 240, 3)
     assert (ipf[ctf.phase_grid() == 0] == 0).all()
+
+
+def test_info_and_apply_on_ang(tmp_path, capsys):
+    from ebsd_phasefix.ang import read_ang
+
+    from .conftest import ang_from_ctf
+
+    c = tmp_path / "m.ctf"
+    main(["demo", str(c), "--width", "40", "--height", "30", "--grains", "8", "--seed", "1"])
+    a = tmp_path / "m.ang"
+    a.write_bytes(ang_from_ctf(read_ctf(c)))
+    capsys.readouterr()
+    assert main(["info", str(a)]) == 0
+    out = capsys.readouterr().out
+    assert "40 x 30 points" in out and "(ang)" in out and "Cu-rich FCC" in out
+    sess = tmp_path / "s.json"
+    sess.write_text(json.dumps({"format": "ebsd-phasefix-session", "version": 1,
+                                "options": {"unannotated": 1},
+                                "regions": [{"phase": 2, "points": [[0, 0], [20, 0], [20, 30], [0, 30]]}]}))
+    assert main(["apply", str(a), str(sess)]) == 0
+    fixed = read_ang(tmp_path / "m_phasecorrected.ang")
+    g = fixed.phase_grid()
+    measured = read_ang(a).phase_grid()
+    assert ((g[:, :20] == 2) | (measured[:, :20] == 0)).all() and ((g[:, 20:] == 1) | (measured[:, 20:] == 0)).all()
+    assert main(["apply", str(a), str(sess), "-o", str(a)]) == 2

@@ -19,6 +19,35 @@ Template for a new entry:
 
 ---
 
+## 2026-12-08: EDAX/TSL `.ang` support, tested on the owner's real data
+
+- **Owner / agent:** owner request ("add the .ang reader and test on cropped data"),
+  implemented by Claude Code.
+- **Done:** `src/ebsd_phasefix/ang.py`, `mapfile.py`; `ctf.build_map`, `_replace_aligned`,
+  `CtfFile.format / euler_unit / euler_degrees()`; imaging layers `iq`, `ci`, `fit`; server,
+  CLI and editor accept `.ang`; SPECIFICATIONS §4a (R-ANG-1…5), ARCHITECTURE D9, AGENTS,
+  README, CHANGELOG.
+- **Evidence:**
+  - `python -m pytest`: 91 passed, 0 skipped (incl. browser journey, 62 checks).
+    `ruff check src tests scripts`: clean.
+  - Real data (owner's, NOT committed, per §7 of AGENTS.md): a Si + 3C-SiC map, 292 × 248
+    `.ctf`, and an OIM-cropped `.ang` of 76 × 83 rows (header says `NROWS: 84`, so 76
+    cells are reported missing). Both read without error; unedited exports are
+    byte-identical. The `.ang` crop's IQ equals the `.ctf` BC exactly at offset (26, 80),
+    and its measured phases equal the `.ctf`'s on all 6,308 rows. Applying the same
+    assumed SiC outlines (thresholded band contrast, shifted by the offset) changed 1,691
+    rows; the corrected `.ang` equals the corrected `.ctf` on the crop, every changed line
+    keeps its length, and only the Phase field differs. Browser export == CLI export,
+    byte for byte, for both files.
+- **Decisions:** `.ang` reuses `CtfFile` and its writer (D9). Format chosen by content,
+  not extension. Phase 0 = not indexed; single-phase `.ang` files using phase 0 are
+  refused as ambiguous.
+- **Not covered:** `.oim` / `.osc` binary files and the OIM `.txt` export are refused with
+  a clear message; hexagonal `.ang` grids are refused.
+- **Next step:** owner review; then grain tools (roadmap).
+
+---
+
 ## 2026-12-07: Workflow figures and contributor documentation
 
 - **Owner / agent:** owner request, implemented by Claude Code.

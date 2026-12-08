@@ -6,7 +6,8 @@ rules for changing it are in `AGENTS.md`.
 ## Overview
 
 ```
- .ctf file ──► ctf.read_ctf ──► CtfFile (original lines + numeric arrays + row↔pixel maps)
+ .ctf / .ang ──► mapfile.read_map ──► CtfFile (original lines + numeric arrays + row↔pixel maps)
+                 (ctf.read_ctf | ang.read_ang, both via ctf.build_map)
                                    │
             ┌──────────────────────┼─────────────────────────────┐
             ▼                      ▼                             ▼
@@ -23,7 +24,7 @@ rules for changing it are in `AGENTS.md`.
                                    ▼
              CtfFile.write_bytes: original lines; Phase token replaced on changed rows only
                                    ▼
-                        <stem>_phasecorrected.ctf (download)
+                <stem>_phasecorrected.ctf / .ang (download, same format as the input)
 ```
 
 ## Modules
@@ -40,6 +41,20 @@ rules for changing it are in `AGENTS.md`.
 - `write_bytes` copies the list of lines and, on changed rows only, replaces the n-th
   whitespace-delimited token: the Phase column, located from the column header. This
   single place is what guarantees INV-1 and INV-2.
+- `build_map` (data parsing, phase-id checks, grid mapping) is shared with the `.ang`
+  reader, so both formats refuse the same unfaithful inputs.
+
+### `src/ebsd_phasefix/ang.py` and `mapfile.py`: EDAX/TSL `.ang`
+
+- `read_ang` reads the `#` header (phase blocks, `GRID`, steps, `NCOLS_ODD`, `NROWS`) and
+  passes the data to `build_map`. Columns get `.ctf`-style names where the meaning matches
+  (`Euler1..3`, `X`, `Y`, `Phase`) and their own otherwise (`IQ`, `CI`, `SEM`, `Fit`,
+  `Col11…`). `CtfFile.format = "ang"` and `euler_unit = "rad"`; `euler_degrees()` gives
+  imaging degrees for both formats.
+- `.ang` columns are space-padded and right-aligned, so `write_bytes` uses
+  `_replace_aligned`: the new id is padded on the left or takes spaces before it, and the
+  line length never changes (D9).
+- `mapfile.read_map` chooses the reader from the first line, not the file name.
 
 ### `src/ebsd_phasefix/regions.py`: the correction model
 
@@ -97,14 +112,15 @@ touches phase data.
 | D6 | Local FastAPI + plain ES modules | Fits the owner's platform (as in OnlineAnnotator); nothing to install client-side; works offline | Electron or a desktop toolkit (heavy); a pure in-browser app (no CLI, harder to test the writer) |
 | D7 | Phase 0 is untouched by default | Non-indexed points have no orientation (Euler angles 0); giving them a phase would invent data | Always reassign |
 | D8 | Simulated map with ground truth for tests | Makes "is the correction right?" testable end to end | Hand-made fixtures only |
+| D9 | `.ang` maps reuse `CtfFile` and its writer, with a right-aligned token replacement | One writer to trust for INV-1; the browser, regions and API need no format knowledge; columns stay aligned for OIM and other readers | A separate `AngFile` class (duplicated grid and write logic); left-aligned replacement (shifts later columns) |
 
 ## Extension points
 
-- **New input formats** (`.ang`, `.h5oina`): add a reader/writer module with the same
-  interface as `CtfFile`: `phase_grid()`, `grid(name)`, `write_bytes(phases)`, `phases`,
-  `sha256`, `summary()`. Use the same "rewrite only the phase token" strategy, then
-  dispatch on the file extension in `app.upload` and the CLI. Add INV-1 tests for the new
-  format.
+- **New text input formats**: follow `ang.py`: parse the header, then call
+  `ctf.build_map` so the result is a `CtfFile`; set `format`, `euler_unit`, and a token
+  replacement in `write_bytes` that keeps INV-1; recognise it in `mapfile.read_map` by
+  content. Add INV-1 tests built from the simulated map (as `tests/conftest.py::ang_from_ctf`).
+  Binary formats (`.h5oina`) need their own writer and are not covered by this pattern.
 - **New background layers**: add a case to `imaging.render_layer` and an entry in
   `available_layers`. The UI lists layers from the metadata automatically.
 - **New tools**: add an entry to `TOOLS` in `viewer.js`, add pointer handling in `_down`,

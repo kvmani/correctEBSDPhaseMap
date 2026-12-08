@@ -1,11 +1,11 @@
 // End-to-end journey through the editor in Chromium (Playwright).
-// Usage: node tests/browser/e2e.cjs <base-url> <output-dir> <reference-image>
+// Usage: node tests/browser/e2e.cjs <base-url> <output-dir> <reference-image> [<map.ang>]
 // Writes exported/saved files into <output-dir> and prints a JSON summary; exits 1 on failure.
 const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
 
-const [base, outDir, refImage] = process.argv.slice(2);
+const [base, outDir, refImage, angFile] = process.argv.slice(2);
 const results = [];
 let failed = 0;
 
@@ -274,6 +274,34 @@ function check(name, cond, detail = "") {
   await dl2.saveAs(ctfPath2);
   check("second export is byte-identical", fs.readFileSync(ctfPath).equals(fs.readFileSync(ctfPath2)));
 
+  // --- an EDAX/TSL .ang map: open, draw a rectangle, export in the same format
+  let angExport = null, angSession = null;
+  if (angFile) {
+    await p2.locator("#file-ctf").setInputFiles(angFile);
+    await p2.waitForFunction(() => window.__phasefix.state.map && /\.ang$/i.test(window.__phasefix.state.map.name));
+    await p2.waitForTimeout(400);
+    check(".ang map opens", (await p2.textContent("#file-name")).includes(".ang"));
+    check(".ang map shows image quality by default", (await p2.inputValue("#sel-layer")) === "iq");
+    const b2 = await p2.locator("canvas.viewer-canvas").boundingBox();
+    const v2 = await p2.evaluate(() => { const v = window.__phasefix.viewer; return { s: v.scale, ox: v.ox, oy: v.oy }; });
+    const at2 = (x, y) => [b2.x + v2.ox + x * v2.s, b2.y + v2.oy + y * v2.s];
+    await p2.keyboard.press("r");
+    await p2.mouse.move(...at2(30, 30));
+    await p2.mouse.down();
+    await p2.mouse.move(...at2(120, 100), { steps: 8 });
+    await p2.mouse.up();
+    await p2.waitForTimeout(60);
+    await p2.keyboard.press("2");
+    const n = await p2.evaluate(() => window.__phasefix.state.session.regions.length);
+    check(".ang region drawn and assigned", n === 1, n);
+    angSession = path.join(outDir, "ang_session.json");
+    fs.writeFileSync(angSession, JSON.stringify(await p2.evaluate(() => window.__phasefix.state.session)));
+    const [dl3] = await Promise.all([p2.waitForEvent("download"), p2.keyboard.press("Control+e")]);
+    check(".ang export keeps the format", dl3.suggestedFilename().endsWith("_phasecorrected.ang"), dl3.suggestedFilename());
+    angExport = path.join(outDir, dl3.suggestedFilename());
+    await dl3.saveAs(angExport);
+  }
+
   // --- open another file through the Open button (the truth image is not a CTF: refused)
   await p2.locator("#file-ctf").setInputFiles(refImage);
   await p2.waitForTimeout(500);
@@ -281,7 +309,7 @@ function check(name, cond, detail = "") {
 
   check("no console or page errors", errors.length === 0, errors.join(" | "));
   await browser.close();
-  console.log(JSON.stringify({ failed, results, session: sessPath, exported: ctfPath }, null, 1));
+  console.log(JSON.stringify({ failed, results, session: sessPath, exported: ctfPath, angExport, angSession }, null, 1));
   process.exit(failed ? 1 : 0);
 })().catch((e) => {
   console.log(JSON.stringify({ failed: failed + 1, results, crash: String(e && e.stack || e) }, null, 1));

@@ -27,13 +27,13 @@ def _serve(args) -> int:
 
 
 def _apply(args) -> int:
-    from .ctf import read_ctf
+    from .mapfile import read_map
     from .regions import correct_ctf
 
-    ctf = read_ctf(args.ctf)
+    ctf = read_map(args.ctf)
     session = json.loads(Path(args.session).read_text(encoding="utf-8"))
     data, report = correct_ctf(ctf, session, check_sha=not args.ignore_sha)
-    out = Path(args.output or Path(args.ctf).with_name(Path(args.ctf).stem + "_phasecorrected.ctf"))
+    out = Path(args.output or Path(args.ctf).with_name(Path(args.ctf).stem + "_phasecorrected" + ctf.extension))
     if out.resolve() == Path(args.ctf).resolve():
         print("Refusing to overwrite the measured file; choose another output name.", file=sys.stderr)
         return 2
@@ -45,16 +45,17 @@ def _apply(args) -> int:
 def _info(args) -> int:
     import numpy as np
 
-    from .ctf import read_ctf
+    from .mapfile import read_map
 
-    ctf = read_ctf(args.ctf)
+    ctf = read_map(args.ctf)
     s = ctf.summary()
     measured = ctf.phase_grid()
-    print(f"{s['name']}: {s['width']} x {s['height']} points, step {s['xstep']} x {s['ystep']}, {s['rows']} rows")
+    print(f"{s['name']}: {s['width']} x {s['height']} points, step {s['xstep']} x {s['ystep']}, "
+          f"{s['rows']} rows ({s['format']})")
     print(f"columns: {' '.join(s['columns'])}")
     print(f"  0  not indexed      {np.count_nonzero(measured == 0)}")
     for p in ctf.phases:
-        print(f"  {p.id}  {p.name:<16} {np.count_nonzero(measured == p.id)}   a={p.lattice}  Laue {p.laue_group}")
+        print(f"  {p.id}  {p.name:<16} {np.count_nonzero(measured == p.id)}   a={p.lattice}  symmetry {p.laue_group}")
     for w in s["warnings"]:
         print("warning:", w)
     return 0
@@ -77,13 +78,13 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     s = sub.add_parser("serve", help="start the editor in the browser")
-    s.add_argument("files", nargs="*", help=".ctf files to open straight away")
+    s.add_argument("files", nargs="*", help=".ctf or .ang files to open straight away")
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=5080)
     s.add_argument("--no-browser", action="store_true")
     s.set_defaults(func=_serve)
 
-    a = sub.add_parser("apply", help="apply a saved session to a .ctf file without the browser")
+    a = sub.add_parser("apply", help="apply a saved session to a .ctf or .ang file without the browser")
     a.add_argument("ctf")
     a.add_argument("session")
     a.add_argument("-o", "--output")
@@ -91,7 +92,7 @@ def main(argv: list[str] | None = None) -> int:
                    help="allow a session drawn on a different file of the same size")
     a.set_defaults(func=_apply)
 
-    i = sub.add_parser("info", help="summarise a .ctf file")
+    i = sub.add_parser("info", help="summarise a .ctf or .ang file")
     i.add_argument("ctf")
     i.set_defaults(func=_info)
 

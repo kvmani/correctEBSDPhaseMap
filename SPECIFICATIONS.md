@@ -24,15 +24,16 @@ evidence shows which areas are which.
 The tool lets a user:
 1. see the measured map together with microstructural and chemical clues;
 2. outline regions and give each one its true phase;
-3. export the same `.ctf` file with corrected phase ids.
+3. export the same file (`.ctf` or `.ang`) with corrected phase ids.
 
 **In scope:**
 - Oxford Instruments / HKL Channel 5 `.ctf` files on a square grid, with 1–254 phases.
+- EDAX/TSL OIM `.ang` files on a square grid (`SqrGrid`), with 2–254 phases (§4a).
 - One user at a time, working locally on their own computer.
 
 **Out of scope (for now):**
 - Hexagonal grids.
-- `.ang`, `.h5oina`, `.osc` files.
+- `.h5oina`, `.osc` and other binary formats.
 - Automatic segmentation.
 - Changing orientations.
 - Multi-user servers.
@@ -63,8 +64,8 @@ The tool lets a user:
   coordinates and the step size, never by line order.
 - **INV-5. Missing cells.** Grid cells without a data row are never written and never
   invented.
-- **INV-6. Other columns untouched.** Euler angles, MAD, BC, BS, Bands, Error and every
-  other column are never modified.
+- **INV-6. Other columns untouched.** Euler angles, MAD, BC, BS, Bands, Error (`.ctf`),
+  IQ, CI, SEM signal, Fit (`.ang`) and every other column are never modified.
 - **INV-7. Measured data is preserved.** The input file is never overwritten.
 - **INV-8. Determinism.** The same file and the same session always give the same output
   bytes, in the browser and from the CLI.
@@ -90,6 +91,30 @@ The tool lets a user:
   - the file has more than 254 phases.
 - **R-CTF-5.** Missing grid cells are allowed. The tool MUST report them as a warning and
   shows them as empty.
+
+## 4a. Input: the `.ang` file (EDAX/TSL OIM)
+
+The format is recognised by content, not by file name: a first line `Channel Text File`
+means `.ctf`, a first line starting with `#` means `.ang`; anything else is refused with a
+message naming both formats. Exports keep the input's format and extension.
+
+- **R-ANG-1.** Header lines start with `#`. Each `# Phase N` block defines phase id N, with
+  `MaterialName`, `Symmetry` and `LatticeConstants`. Ids come from N, not from block order.
+  Step and size come from `XSTEP` / `YSTEP` / `NCOLS_ODD` / `NROWS`, or failing that from
+  the coordinates (as R-CTF-3).
+- **R-ANG-2.** Data rows are whitespace-separated: `phi1 PHI phi2 x y IQ CI Phase` (Euler
+  angles in radians), optionally followed by `SEM Fit` and further columns. Phase 0 means
+  not indexed.
+- **R-ANG-3.** The Phase field is rewritten right-aligned in its column, so every other
+  column keeps its position (INV-1). A longer id takes the spaces before it, keeping at
+  least one; if there is no room the export is refused.
+- **R-ANG-4.** The tool MUST refuse the file, with a specific message, when: no header
+  lines start with `#`; the grid is not `SqrGrid`; no phase is defined, or one is defined
+  twice; a single-phase file uses phase 0 (OIM's "phase 0 = the one phase" convention makes
+  it unclear which points are indexed); or any R-CTF-4 data check fails (field count,
+  non-numeric values, unknown phase ids, duplicate positions, off-grid coordinates).
+- **R-ANG-5.** Points with phase 0 and a positive confidence index are reported as a
+  warning (they are treated as not indexed). Missing grid cells are handled as R-CTF-5.
 
 ## 5. Corrections: regions and rules
 
@@ -128,10 +153,10 @@ The tool lets a user:
 ## 6. Editor (browser UI)
 
 **Viewing**
-- **R-UI-1.** A file can be opened with *Open .ctf…*, by drag and drop, or from the
+- **R-UI-1.** A `.ctf` or `.ang` file can be opened with *Open map…*, by drag and drop, or from the
   `serve` command line. The header shows the name, size, step and number of phases.
-- **R-UI-2.** Background choices: band contrast (IQ), band slope, MAD, IPF-Z for cubic
-  crystals (red = ⟨001⟩, green = ⟨101⟩, blue = ⟨111⟩), Euler colours, or none.
+- **R-UI-2.** Background choices: band contrast (IQ), band slope, MAD (`.ctf`); image
+  quality (IQ), confidence index (CI), Fit (`.ang`); IPF-Z for cubic crystals (red = ⟨001⟩, green = ⟨101⟩, blue = ⟨111⟩), Euler colours, or none.
   - **R-UI-2a.** The user can add reference images, such as EDS maps. These are display
     only, stretched to the map extent, with a warning when the aspect ratio differs by
     more than 2 %.
@@ -202,20 +227,20 @@ The tool lets a user:
 | --- | --- |
 | `GET /api/health` | `{"status": "ok", "tool_id": "ebsd-phasefix", "version": …}` |
 | `GET /api/maps` | Loaded maps `[{id, name}]` |
-| `POST /api/maps` (multipart `file`) | Read a `.ctf`. Returns its metadata, or 422 with the reason |
+| `POST /api/maps` (multipart `file`) | Read a `.ctf` or `.ang`. Returns its metadata (with `format`), or 422 with the reason |
 | `GET /api/maps/{id}` | Metadata: size, step, phases, columns, layers, measured counts, warnings |
 | `GET /api/maps/{id}/phases.bin` | Measured phases, row-major `uint8`; 255 = no data row |
-| `GET /api/maps/{id}/layers/{bc,bs,mad,ipf,euler}.png` | Background image |
+| `GET /api/maps/{id}/layers/{bc,bs,mad,iq,ci,fit,ipf,euler}.png` | Background image (those the file's columns allow) |
 | `GET /api/maps/{id}/pixel?x=&y=` | Raw text fields of the row at a grid cell |
 | `POST /api/maps/{id}/preview` (session) | Counts and hash computed by the server |
-| `POST /api/maps/{id}/export` `{session, client_hash}` | Corrected file. 409 if the hashes differ, 422 if the session is invalid |
+| `POST /api/maps/{id}/export` `{session, client_hash}` | Corrected file, same format, named `<stem>_phasecorrected.<ext>`. 409 if the hashes differ, 422 if the session is invalid |
 
 - **R-API-2.** `phase_hash` is h = Σ vᵢ·31^(n−1−i) mod 2³², taken over the corrected
   row-major `uint8` map.
 - **R-API-3.** The server binds to `127.0.0.1` by default, keeps at most 4 maps in memory,
   and never writes files on its own.
 - **R-CLI-1.** `ebsd-phasefix serve [files…] [--host --port --no-browser]`,
-  `info <ctf>`, `apply <ctf> <session> [-o out] [--ignore-sha]` and
+  `info <map>`, `apply <map> <session> [-o out] [--ignore-sha]` (map = `.ctf` or `.ang`) and
   `demo [out] [--width --height --grains --seed --truth-session]`.
 - **R-CLI-2.** `apply` refuses to overwrite its input (exit code 2) and refuses a session
   from a different file unless `--ignore-sha` is given (exit code 1). On success it prints
@@ -256,7 +281,8 @@ The tool lets a user:
 | R-REG-1 | `test_regions.py::test_rectangle_on_pixel_edges_covers_exactly_those_pixels`, `::test_pixel_centre_rule`, `::test_clipped_to_map_and_degenerate_polygons`, `::test_random_polygons_match_brute_force` |
 | R-REG-2, R-REG-3, R-RULE-1…3 | `test_regions.py::test_rules_order_measured_unassigned_and_unindexed`, `::test_unannotated_shortcut_recovers_ground_truth`; `test_browser_e2e.py` (overlap order, rules) |
 | R-SES-1…3 | `test_regions.py::test_invalid_sessions_are_refused`, `::test_sha_check_is_optional`, `test_docs_and_examples.py::test_schema_accepts_valid_and_rejects_invalid_sessions` |
-| R-UI-1…18 | `tests/browser/e2e.cjs`: 57 checks covering every tool, corner and region editing, the keyboard, undo/redo, the region list, rules, display toggles, reference image, readout, save/load, export, autosave restore, and refusal of a non-CTF file |
+| R-ANG-1…5 | `test_ang.py` (all); `test_api.py::test_ang_upload_layers_pixel_and_export`, `::test_unknown_format_is_refused`; `test_cli_and_imaging.py::test_info_and_apply_on_ang`; `tests/browser/e2e.cjs` (open, draw and export an `.ang`) |
+| R-UI-1…18 | `tests/browser/e2e.cjs`: 62 checks covering every tool, corner and region editing, the keyboard, undo/redo, the region list, rules, display toggles, reference image, readout, save/load, export, autosave restore, an `.ang` map, and refusal of a non-map file |
 | R-API-1…3 | `test_api.py` (all) |
 | R-CLI-1 | `test_cli_and_imaging.py::test_demo_info_apply` |
 | R-NF-1 | Manual benchmark recorded in `docs/development/active_task_progress.md` (not automated) |
@@ -267,7 +293,7 @@ The tool lets a user:
 
 These need the owner's approval before they become R-ids.
 
-- `.ang` (EDAX/TSL) and `.h5oina` input and output, with the same INV-1 guarantee.
+- `.h5oina` input and output, with the same INV-1 guarantee.
 - Hexagonal-grid support.
 - Snapping corners to grain boundaries computed from misorientation.
 - Fully automatic assignment from a registered EDS map (threshold per grain), with manual

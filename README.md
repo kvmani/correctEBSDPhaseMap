@@ -5,7 +5,7 @@ The tool is built for two (or three) closely related phases that are both FCC wi
 different lattice parameters. The indexing software then assigns them more or less at
 random, point by point. You know from chemistry (EDS/WDS, etching, prior knowledge) which
 areas are which phase. You draw those areas as polygons, say which phase each one is, and
-export the same `.ctf` file with corrected phase ids.
+export the same file, Oxford `.ctf` or EDAX/TSL `.ang`, with corrected phase ids.
 
 ## The workflow on simulated data
 
@@ -35,7 +35,7 @@ The same steps in the editor:
 
 ## Guarantees
 
-- **Only the Phase field changes.** The exported `.ctf` keeps the header, column order,
+- **Only the Phase field changes.** The exported file (`.ctf` or `.ang`) keeps the header, column order,
   separators, number formatting, line endings (CRLF or LF) and every other field
   byte for byte. Only the rows whose phase changes are touched. Exporting with no changes
   reproduces the original file exactly.
@@ -58,7 +58,7 @@ PYTHONPATH=src python -m ebsd_phasefix serve my_map.ctf
 ```
 
 This opens <http://127.0.0.1:5080/> in your browser with the map loaded. You can also open or
-drop any other `.ctf` file in the page. Alternatively, `python -m pip install .` provides an
+drop any other `.ctf` or `.ang` file in the page. Alternatively, `python -m pip install .` provides an
 `ebsd-phasefix` command. Everything runs on your computer; files are not uploaded anywhere.
 
 To try it without data, use the simulated two-phase FCC map shipped in `examples/`:
@@ -98,7 +98,7 @@ the "chemistry".
    neighbouring outlines fall to the rule.
 6. **Undo / redo** (`Ctrl+Z`, `Ctrl+Y`) covers every change: drawing, editing, phase
    choices, order, rules and loading a session.
-7. **Export** (`Ctrl+E`) downloads `<name>_phasecorrected.ctf`. A message reports how many
+7. **Export** (`Ctrl+E`) downloads `<name>_phasecorrected.ctf` (or `.ang`, matching the input). A message reports how many
    points changed from which phase to which.
 8. **Save session** (`Ctrl+S`) downloads the regions and rules as `<name>.phasefix.json`.
    Load it again later to continue. Work is also autosaved in the browser for each file,
@@ -109,9 +109,9 @@ Press `?` in the app for the full list of shortcuts.
 ## Command line
 
 ```bash
-ebsd-phasefix serve [file.ctf ...] [--port 5080] [--host 127.0.0.1] [--no-browser]
-ebsd-phasefix info file.ctf                    # size, step, phases and point counts
-ebsd-phasefix apply file.ctf session.json [-o out.ctf] [--ignore-sha]
+ebsd-phasefix serve [map.ctf|map.ang ...] [--port 5080] [--host 127.0.0.1] [--no-browser]
+ebsd-phasefix info map.ang                     # size, step, phases and point counts (.ctf or .ang)
+ebsd-phasefix apply map.ctf session.json [-o out.ctf] [--ignore-sha]   # output keeps the input's format
 ebsd-phasefix demo out.ctf [--width 240 --height 180 --grains 110 --seed 7] [--truth-session truth.json]
 ```
 
@@ -146,12 +146,13 @@ python -m ruff check src tests scripts
 | File | What it checks |
 | --- | --- |
 | `tests/test_ctf.py` | Parsing and byte-identical round-trips: tab and space separators, CRLF and LF, rows in any order, missing grid cells, non-ASCII bytes, 3 phases. Only the Phase field of changed rows differs. Malformed files are refused with a reason. |
+| `tests/test_ang.py` | EDAX/TSL `.ang`: the simulated map written as OIM would must read as the same map, round-trip byte for byte, and change only the right-aligned Phase field (line lengths unchanged), with the same corrections as the `.ctf`. Hexagonal grids, duplicate or undefined phases, single-phase phase-0 files and malformed rows are refused. |
 | `tests/test_regions.py` | The pixel rule against an independent brute-force test on random concave and self-intersecting polygons. Overlap order, *measured* holes, unassigned regions, phase-0 and missing-cell rules, *outside all regions*. The ground truth is recovered exactly from correct polygons, both with full annotation and with the matrix shortcut. Session validation. |
 | `tests/test_js_parity.py` | Runs the browser's `raster.js` in Node: spans for 300 random polygons, and the whole corrected map, hash and per-region counts for a 115-region session. All must equal the Python results exactly. |
 | `tests/test_api.py` | Upload, phase bytes, image layers, pixel readout, export (checked against the ground truth), refusal on a browser/server mismatch, bad files and sessions. |
 | `tests/test_cli_and_imaging.py` | `demo` / `info` / `apply` end to end, overwrite and foreign-session refusal, IPF colours of `<001>`, `<101>` and `<111>`. |
 | `tests/test_docs_and_examples.py` | The session JSON schema; that the shipped example still equals the generator's output; that every path named in the documents exists; the workflow-figure script. |
-| `tests/test_browser_e2e.py` | Drives the real UI in Chromium (Playwright for Node). Covers every tool, corner editing, moving, nudging, undo and redo, the keyboard, overlap order, rules, display toggles, the reference image, save, export, autosave restore after reload and loading a session in a fresh profile. The exported file must equal the Python core's output byte for byte. Skipped if Node Playwright is missing. |
+| `tests/test_browser_e2e.py` | Drives the real UI in Chromium (Playwright for Node). Covers every tool, corner editing, moving, nudging, undo and redo, the keyboard, overlap order, rules, display toggles, the reference image, save, export, autosave restore after reload, loading a session in a fresh profile, and opening, editing and exporting an `.ang` map. The exported file must equal the Python core's output byte for byte. Skipped if Node Playwright is missing. |
 
 Performance (1400 × 1000 points, 91 MB file): reading takes 2.4 s and writing 1 s. Redrawing
 while dragging a corner with 30 regions takes about 50 ms.
@@ -171,9 +172,11 @@ while dragging a corner with 30 regions takes about 50 ms.
 
 ```
 src/ebsd_phasefix/
-  ctf.py        read / rewrite .ctf (only the Phase field changes)
+  ctf.py        read / rewrite .ctf (only the Phase field changes); grid mapping shared with ang.py
+  ang.py        read EDAX/TSL .ang into the same structure (written by the same writer)
+  mapfile.py    read_map: open .ctf or .ang, chosen by content
   regions.py    session format, pixel rule, applying regions, export report
-  imaging.py    background layers (BC, BS, MAD, IPF-Z, Euler)
+  imaging.py    background layers (BC, BS, MAD / IQ, CI, Fit; IPF-Z, Euler)
   app.py        local FastAPI server
   cli.py        serve / apply / info / demo
   demo.py       simulated two-phase FCC map
@@ -185,7 +188,8 @@ src/ebsd_phasefix/
 
 ## Limits
 
-- Oxford / HKL Channel 5 `.ctf` files on a square grid. Hexagonal grids and `.ang` / `.h5oina`
-  files are not supported yet.
+- Oxford / HKL Channel 5 `.ctf` and EDAX/TSL `.ang` files on a square grid. Hexagonal grids
+  and binary formats (`.h5oina`, `.osc`) are not supported yet. Single-phase `.ang` files
+  that write phase 0 for indexed points are refused (nothing to correct, and ambiguous).
 - Reference images are display aids only. They must cover exactly the mapped area; they are
   stretched to it and a warning appears if the aspect ratio differs.

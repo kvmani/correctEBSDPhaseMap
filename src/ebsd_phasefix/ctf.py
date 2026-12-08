@@ -1,5 +1,8 @@
 """Read and rewrite Oxford Instruments / HKL Channel 5 ``.ctf`` files.
 
+``CtfFile`` is also the in-memory form of an EDAX/TSL ``.ang`` map (see ``ang.py``): both
+formats share the grid mapping, the checks and the writer defined here.
+
 The reader keeps the original file text line by line. The writer changes nothing but the
 ``Phase`` field of the data rows whose phase actually changes: header, column order,
 separators, number formatting, line endings and every other field stay byte-for-byte as
@@ -66,6 +69,19 @@ class CtfFile:
     row_pixel: np.ndarray  # flat pixel index (y * width + x) of each data row
     pixel_row: np.ndarray  # data row of each pixel, -1 where the grid has no row
     warnings: list[str] = field(default_factory=list)
+    format: str = "ctf"  # "ctf" or "ang"
+    euler_unit: str = "deg"  # "deg" (.ctf) or "rad" (.ang)
+
+    @property
+    def extension(self) -> str:
+        return "." + self.format
+
+    def euler_degrees(self) -> list[np.ndarray] | None:
+        """Euler1..3 on the grid, in degrees whatever the file stores; None without Euler columns."""
+        e = [self.grid(n) for n in ("Euler1", "Euler2", "Euler3")]
+        if any(x is None for x in e):
+            return None
+        return [np.degrees(x) for x in e] if self.euler_unit == "rad" else e
 
     # ------------------------------------------------------------------ properties
     @property
@@ -113,6 +129,7 @@ class CtfFile:
             "xstep": self.xstep,
             "ystep": self.ystep,
             "rows": self.n_rows,
+            "format": self.format,
             "missing_pixels": int(self.width * self.height - self.n_rows),
             "columns": self.columns,
             "phases": [p.to_dict() for p in self.phases],
@@ -146,9 +163,10 @@ class CtfFile:
         changed = np.nonzero(new != old)[0]
         lines = list(self.lines)
         col = self.phase_column
+        replace = _replace_aligned if self.format == "ang" else _replace_token
         for row in changed:
             li = int(self.data_line_index[row])
-            lines[li] = _replace_token(lines[li], col, str(int(new[row])))
+            lines[li] = replace(lines[li], col, str(int(new[row])))
         return "".join(lines).encode(ENCODING), int(changed.size)
 
     def write(self, path: str | Path, phase_per_pixel: np.ndarray) -> int:
@@ -161,6 +179,26 @@ def _replace_token(line: str, index: int, value: str) -> str:
     for k, m in enumerate(_TOKEN.finditer(line)):
         if k == index:
             return line[: m.start()] + value + line[m.end() :]
+    raise CtfError(f"Data line has no field {index + 1}: {line!r}")
+
+
+def _replace_aligned(line: str, index: int, value: str) -> str:
+    """Replace a right-aligned field of a space-padded line, keeping every other column in place.
+
+    A shorter value is padded on the left; a longer one takes the spaces before it, keeping
+    at least one. If there is no room the line cannot be rewritten faithfully, so we refuse.
+    """
+    for k, m in enumerate(_TOKEN.finditer(line)):
+        if k == index:
+            start, end = m.start(), m.end()
+            extra = len(value) - (end - start)
+            if extra <= 0:
+                return line[:start] + " " * -extra + value + line[end:]
+            gap = len(line[:start]) - len(line[:start].rstrip(" "))
+            keep = 1 if k > 0 else 0  # a separating space before every field but the first
+            if gap - extra < keep:
+                raise CtfError(f"Phase id {value} does not fit in its column without moving other fields.")
+            return line[: start - extra] + value + line[end:]
     raise CtfError(f"Data line has no field {index + 1}: {line!r}")
 
 
@@ -231,7 +269,22 @@ def read_ctf(source: str | Path | bytes, name: str | None = None) -> CtfFile:
         if needed not in columns:
             raise CtfError(f"The data has no '{needed}' column.")
 
-    data_idx = [k for k in range(data_start, len(lines)) if lines[k].strip()]
+    return build_map(name, sha, lines, header, phases, columns, data_start,
+                     header_steps=(_float(header, "XStep"), _float(header, "YStep")),
+                     header_size=(header.get("XCells"), header.get("YCells")))
+
+
+def build_map(name: str, sha: str, lines: list[str], header: dict[str, str], phases: list[PhaseInfo],
+              columns: list[str], data_start: int, *, header_steps: tuple[float | None, float | None],
+              header_size: tuple[str | None, str | None], skip_prefix: str | None = None,
+              fmt: str = "ctf", euler_unit: str = "deg") -> CtfFile:
+    """Parse the data rows (from line ``data_start``) and lay them out on the square grid.
+
+    Shared by the ``.ctf`` and ``.ang`` readers, so both refuse the same unfaithful inputs.
+    Lines starting with ``skip_prefix`` (comments) are not data.
+    """
+    data_idx = [k for k in range(data_start, len(lines))
+                if lines[k].strip() and not (skip_prefix and lines[k].lstrip().startswith(skip_prefix))]
     ncol = len(columns)
     block = "".join(lines[k] for k in data_idx)
     try:
@@ -265,10 +318,10 @@ def read_ctf(source: str | Path | bytes, name: str | None = None) -> CtfFile:
         raise CtfError("More than 254 phases are not supported.")
 
     xs, ys = values[:, columns.index("X")], values[:, columns.index("Y")]
-    xstep = _float(header, "XStep") or _infer_step(xs)
-    ystep = _float(header, "YStep") or _infer_step(ys)
+    xstep = header_steps[0] or _infer_step(xs)
+    ystep = header_steps[1] or _infer_step(ys)
     if not xstep or not ystep or xstep <= 0 or ystep <= 0:
-        raise CtfError("The step size could not be determined (XStep / YStep).")
+        raise CtfError("The step size could not be determined from the header or the coordinates.")
     ix = np.rint((xs - xs.min()) / xstep).astype(np.int64)
     iy = np.rint((ys - ys.min()) / ystep).astype(np.int64)
     if np.max(np.abs((xs - xs.min()) / xstep - ix)) > 0.05 or np.max(np.abs((ys - ys.min()) / ystep - iy)) > 0.05:
@@ -276,7 +329,7 @@ def read_ctf(source: str | Path | bytes, name: str | None = None) -> CtfFile:
                        "(hexagonal grids are not supported).")
     width = int(ix.max()) + 1
     height = int(iy.max()) + 1
-    xcells, ycells = header.get("XCells"), header.get("YCells")
+    xcells, ycells = header_size
     try:
         if xcells and int(xcells) >= width:
             width = int(xcells)
@@ -308,6 +361,8 @@ def read_ctf(source: str | Path | bytes, name: str | None = None) -> CtfFile:
         row_pixel=row_pixel,
         pixel_row=pixel_row,
         warnings=warnings,
+        format=fmt,
+        euler_unit=euler_unit,
     )
 
 

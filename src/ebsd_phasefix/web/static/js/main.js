@@ -167,7 +167,7 @@ async function loadMap(meta) {
   sel.innerHTML = "";
   for (const [k, label] of Object.entries(layers)) sel.add(new Option(label, k));
   sel.add(new Option("None (black)", "none"));
-  sel.value = "bc" in layers ? "bc" : sel.options[0].value;
+  sel.value = "bc" in layers ? "bc" : "iq" in layers ? "iq" : sel.options[0].value;
 
   // Rules.
   const un = $("sel-unannotated");
@@ -537,7 +537,7 @@ function renderPhaseTable() {
     const mv = m.get(p.id) || 0, cv = c.get(p.id) || 0;
     const pct = (v) => (total ? ((100 * v) / total).toFixed(1) : "0");
     tr.innerHTML = `<td><input type="color" value="${state.colors[p.id]}" title="Colour of ${escapeHtml(p.name)}"></td>
-      <td class="pid">${p.id}</td><td class="pname" title="${escapeHtml(p.name)}${p.lattice ? ` — a = ${escapeHtml(p.lattice)} Å, Laue ${escapeHtml(p.laue_group)}` : ""}">${escapeHtml(p.name)}</td>
+      <td class="pid">${p.id}</td><td class="pname" title="${escapeHtml(p.name)}${p.lattice ? ` — a = ${escapeHtml(p.lattice)} Å, ${state.map.format === "ang" ? "symmetry" : "Laue"} ${escapeHtml(p.laue_group)}` : ""}">${escapeHtml(p.name)}</td>
       <td class="num">${pct(mv)}% → <b>${pct(cv)}%</b></td>`;
     tr.querySelector("input").addEventListener("input", (e) => {
       state.colors[p.id] = e.target.value;
@@ -636,7 +636,7 @@ function hover(p) {
     try {
       const info = await (await api(`/api/maps/${state.map.id}/pixel?x=${x}&y=${y}`)).json();
       const f = info.fields || {};
-      const extra = ["BC", "MAD", "Bands"].filter((k) => k in f).map((k) => `${k} ${f[k]}`).join(" · ");
+      const extra = ["BC", "MAD", "Bands", "IQ", "CI", "Fit"].filter((k) => k in f).map((k) => `${k} ${f[k]}`).join(" · ");
       if ($("readout").textContent === base && extra) $("readout").textContent = `${base} · ${extra}`;
     } catch { /* readout only */ }
   }, 150);
@@ -649,7 +649,7 @@ function sessionForFile() {
 
 function saveSession() {
   if (!state.map) return;
-  const stem = state.map.name.replace(/\.ctf$/i, "");
+  const stem = state.map.name.replace(/\.(ctf|ang)$/i, "");
   download(new Blob([JSON.stringify(sessionForFile(), null, 1)], { type: "application/json" }), `${stem}.phasefix.json`);
   state.savedSnapshot = snapshot();
   toast("Session saved. Load it again with “Load session…”, or apply it from the command line with `ebsd-phasefix apply`.");
@@ -751,7 +751,7 @@ function bindUi() {
     commit("change non-indexed rule");
   });
 
-  // Drag and drop a .ctf (or a session .json) anywhere.
+  // Drag and drop a .ctf / .ang (or a session .json) anywhere.
   const dz = $("dropzone");
   window.addEventListener("dragover", (e) => {
     e.preventDefault();

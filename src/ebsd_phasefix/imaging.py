@@ -1,4 +1,4 @@
-"""Background images rendered from a CTF map, to help the user see the microstructure.
+"""Background images rendered from a .ctf or .ang map, to help the user see the microstructure.
 
 These are display aids only: nothing here touches the phase data that gets written.
 """
@@ -15,9 +15,15 @@ LAYERS = {
     "bc": "Band contrast (IQ)",
     "bs": "Band slope",
     "mad": "MAD (dark = good fit)",
+    "iq": "Image quality (IQ)",
+    "ci": "Confidence index (CI)",
+    "fit": "Fit (dark = good fit)",
     "ipf": "IPF-Z (cubic)",
     "euler": "Euler colours",
 }
+
+
+_COLUMN = {"bc": "BC", "bs": "BS", "mad": "MAD", "iq": "IQ", "ci": "CI", "fit": "Fit"}
 
 
 def _grey(values: np.ndarray, valid: np.ndarray, invert: bool = False) -> np.ndarray:
@@ -53,19 +59,16 @@ def render_layer(ctf: CtfFile, layer: str) -> np.ndarray:
     """An (h, w) grey or (h, w, 3) RGB uint8 image."""
     valid = ctf.valid_grid()
     indexed = valid & (ctf.phase_grid() != 0)
-    if layer in ("bc", "bs"):
-        g = ctf.grid(layer.upper())
+    if layer in _COLUMN:
+        name = _COLUMN[layer]
+        g = ctf.grid(name)
         if g is None:
-            raise KeyError(f"The file has no {layer.upper()} column.")
-        return _grey(g, valid)
-    if layer == "mad":
-        g = ctf.grid("MAD")
-        if g is None:
-            raise KeyError("The file has no MAD column.")
-        return _grey(g, indexed)
+            raise KeyError(f"The file has no {name} column.")
+        # Fit quality (MAD, Fit) means nothing on non-indexed points, so they stay black.
+        return _grey(g, indexed if layer in ("mad", "fit") else valid)
     if layer in ("ipf", "euler"):
-        e = [ctf.grid(n) for n in ("Euler1", "Euler2", "Euler3")]
-        if any(x is None for x in e):
+        e = ctf.euler_degrees()
+        if e is None:
             raise KeyError("The file has no Euler angle columns.")
         if layer == "ipf":
             rgb = ipf_z_colors(*e)
@@ -80,7 +83,7 @@ def available_layers(ctf: CtfFile) -> dict[str, str]:
     have = set(ctf.columns)
     out = {}
     for key, label in LAYERS.items():
-        need = {"bc": ["BC"], "bs": ["BS"], "mad": ["MAD"]}.get(key, ["Euler1", "Euler2", "Euler3"])
+        need = [_COLUMN[key]] if key in _COLUMN else ["Euler1", "Euler2", "Euler3"]
         if all(n in have for n in need):
             out[key] = label
     return out

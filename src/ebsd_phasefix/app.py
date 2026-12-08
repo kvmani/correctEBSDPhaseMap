@@ -16,8 +16,9 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from ._version import __version__
-from .ctf import CtfError, CtfFile, read_ctf
+from .ctf import CtfError, CtfFile
 from .imaging import available_layers, png_bytes, render_layer
+from .mapfile import read_map
 from .regions import SessionError, apply_session, correct_ctf, phase_hash, validate_session
 
 WEB = Path(__file__).parent / "web"
@@ -72,7 +73,7 @@ def create_app(preload: list[Path] | None = None) -> FastAPI:
     store = Store()
     app.state.store = store
     for p in preload or []:
-        store.add(read_ctf(p), Path(p).resolve())
+        store.add(read_map(p), Path(p).resolve())
 
     @app.exception_handler(CtfError)
     async def _ctf_error(_req: Request, exc: CtfError):
@@ -93,7 +94,7 @@ def create_app(preload: list[Path] | None = None) -> FastAPI:
     @app.post("/api/maps")
     async def upload(file: UploadFile = File(...)):
         raw = await file.read()
-        ctf = read_ctf(raw, name=Path(file.filename or "map.ctf").name)
+        ctf = read_map(raw, name=Path(file.filename or "map").name)
         key = store.add(ctf)
         return _meta(key, ctf, store)
 
@@ -139,7 +140,7 @@ def create_app(preload: list[Path] | None = None) -> FastAPI:
 
     @app.post("/api/maps/{key}/export")
     async def export(key: str, request: Request):
-        """Corrected CTF. Body: {"session": {...}, "client_hash": <int or null>}."""
+        """Corrected map file, in the input's format. Body: {"session": {...}, "client_hash": <int or null>}."""
         ctf = store.get(key)
         body = await request.json()
         session = body.get("session")
@@ -152,7 +153,7 @@ def create_app(preload: list[Path] | None = None) -> FastAPI:
                 "Nothing was exported. Reload the page and try again; if it persists, report it as a bug.",
             )
         stem = Path(ctf.name).stem
-        fname = f"{stem}_phasecorrected.ctf"
+        fname = f"{stem}_phasecorrected{ctf.extension}"
         return Response(
             data,
             media_type="application/octet-stream",

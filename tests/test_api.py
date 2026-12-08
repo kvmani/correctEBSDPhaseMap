@@ -77,7 +77,7 @@ def test_export_refuses_when_browser_and_server_disagree(client, loaded, demo):
 
 def test_bad_inputs(client, loaded):
     r = client.post("/api/maps", files={"file": ("x.ctf", b"hello\nworld\n")})
-    assert r.status_code == 422 and "Channel Text File" in r.json()["detail"]
+    assert r.status_code == 422 and "Not a map this tool can read" in r.json()["detail"]
     bad = {"session": {"regions": [{"phase": 7, "points": [[0, 0], [5, 0], [5, 5]]}]}, "client_hash": None}
     r = client.post(f"/api/maps/{loaded['id']}/export", json=bad)
     assert r.status_code == 422 and "does not define" in r.json()["detail"]
@@ -90,3 +90,33 @@ def test_preloaded_file(tmp_path, demo):
     maps = c.get("/api/maps").json()
     assert len(maps) == 1 and maps[0]["name"] == "m.ctf"
     assert c.get(f"/api/maps/{maps[0]['id']}").json()["source_path"] == str(p.resolve())
+
+
+def test_ang_upload_layers_pixel_and_export(client, demo, ctf):
+    from ebsd_phasefix.ang import read_ang
+
+    from .conftest import ang_from_ctf
+
+    raw = ang_from_ctf(ctf)
+    r = client.post("/api/maps", files={"file": ("cropped data.ang", raw)})
+    assert r.status_code == 200, r.text
+    m = r.json()
+    assert m["format"] == "ang" and (m["width"], m["height"]) == (240, 180)
+    assert set(m["layers"]) == {"iq", "ci", "fit", "ipf", "euler"}
+    key = m["id"]
+    assert client.get(f"/api/maps/{key}/layers/iq.png").status_code == 200
+    assert client.get(f"/api/maps/{key}/layers/bc.png").status_code == 404
+    px = client.get(f"/api/maps/{key}/pixel", params={"x": 3, "y": 2}).json()
+    assert set(px["fields"]) >= {"IQ", "CI", "Phase", "Fit"}
+    s = truth_session(demo)
+    expected = apply_session(demo.measured, s)
+    r = client.post(f"/api/maps/{key}/export", json={"session": s, "client_hash": phase_hash(expected)})
+    assert r.status_code == 200, r.text
+    assert "cropped%20data_phasecorrected.ang" in r.headers["content-disposition"]
+    np.testing.assert_array_equal(read_ang(r.content).phase_grid(), expected)
+    assert len(r.content) == len(raw)
+
+
+def test_unknown_format_is_refused(client):
+    r = client.post("/api/maps", files={"file": ("x.oim", b"\x00\x01binary")})
+    assert r.status_code == 422 and ".ang" in r.json()["detail"]
