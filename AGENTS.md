@@ -81,6 +81,7 @@ every test passes.
 | `scripts/make_workflow_figure.py` | Regenerates `docs/workflow.png` and the example annotation |
 | `examples/` | The default simulated map and its sessions (generated; see §6) |
 | `tests/` | See §5 |
+| `tests/data/real/` | Owner-supplied measured data (a Si + SiC crop as `.ctf` and `.ang`), with provenance in its `README.md` |
 
 ## 4. Setup and commands
 
@@ -100,7 +101,7 @@ the test is skipped, and you must say so when you report the work.
 
 | You changed | Run at least |
 | --- | --- |
-| `ctf.py`, `ang.py`, `mapfile.py` | `tests/test_ctf.py`, `tests/test_ang.py`, `tests/test_api.py` |
+| `ctf.py`, `ang.py`, `mapfile.py` | `tests/test_ctf.py`, `tests/test_ang.py`, `tests/test_real_data.py`, `tests/test_api.py` |
 | `regions.py` or `raster.js` | `tests/test_regions.py`, `tests/test_js_parity.py`, `tests/test_api.py` |
 | `viewer.js`, `main.js`, `index.html`, `app.css` | `tests/test_browser_e2e.py`, then open the editor and look at it |
 | `app.py`, `cli.py`, `imaging.py` | `tests/test_api.py`, `tests/test_cli_and_imaging.py` |
@@ -149,7 +150,9 @@ Rules for tests:
   version-1 file.
 - **Commits** are small and self-describing (what and why). Keep sources, docs and
   regenerated assets that belong together in one commit. Never commit secrets, real user
-  data, virtual environments, caches or test output.
+  data, virtual environments, caches or test output. The only exception is measured data
+  the owner explicitly provides for tests: it goes in `tests/data/real/` with its
+  provenance recorded in that folder's `README.md`.
 - **Branches.** Work on the branch the task names; if none is named, ask the owner. Never
   force-push or rewrite published history.
 
@@ -179,6 +182,8 @@ Rules for tests:
   the overlay. The tables update on commit. Keep per-frame work linear in the number of
   points and free of allocation-heavy structures (use `Uint32Array` histograms, not
   `Map`s).
+- **Autosave is debounced (400 ms).** Anything that leaves the map (closing the page,
+  opening another file) must call `flushAutosave()` first, or the last edit is lost.
 - **The simulated map uses `numpy.random.default_rng`.** If a numpy upgrade changes a
   random stream, the example-equality test fails. Regenerate the examples (§6) rather than
   loosening the test.

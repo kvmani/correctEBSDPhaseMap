@@ -135,6 +135,7 @@ async function openFile(file) {
   if (!file) return;
   if (state.session && state.undo.length && snapshot() !== state.savedSnapshot &&
       !confirm("Open another map? The current regions are autosaved in this browser and offered back when you reopen that file.")) return;
+  flushAutosave();
   toast(`Reading ${file.name}…`, false, 60000);
   const fd = new FormData();
   fd.append("file", file);
@@ -317,13 +318,27 @@ function autosaveKey() {
   return `ebsd-phasefix:${state.map.sha256}`;
 }
 
+// Autosave is debounced; flushAutosave() writes a pending save at once (before leaving the
+// page or opening another map), so the last edit of a sitting is never lost.
+let autosavePending = false;
+
+function writeAutosave() {
+  clearTimeout(scheduleAutosave._t);
+  autosavePending = false;
+  if (!state.map || !state.session) return;
+  try {
+    localStorage.setItem(autosaveKey(), JSON.stringify({ session: state.session, colors: state.colors, savedAt: new Date().toISOString() }));
+  } catch { /* storage full or disabled: the session can still be saved to a file */ }
+}
+
 function scheduleAutosave() {
   clearTimeout(scheduleAutosave._t);
-  scheduleAutosave._t = setTimeout(() => {
-    try {
-      localStorage.setItem(autosaveKey(), JSON.stringify({ session: state.session, colors: state.colors, savedAt: new Date().toISOString() }));
-    } catch { /* storage full or disabled: the session can still be saved to a file */ }
-  }, 400);
+  autosavePending = true;
+  scheduleAutosave._t = setTimeout(writeAutosave, 400);
+}
+
+function flushAutosave() {
+  if (autosavePending) writeAutosave();
 }
 
 function restoreAutosave() {
@@ -652,6 +667,7 @@ function saveSession() {
   const stem = state.map.name.replace(/\.(ctf|ang)$/i, "");
   download(new Blob([JSON.stringify(sessionForFile(), null, 1)], { type: "application/json" }), `${stem}.phasefix.json`);
   state.savedSnapshot = snapshot();
+  flushAutosave();
   toast("Session saved. Load it again with “Load session…”, or apply it from the command line with `ebsd-phasefix apply`.");
 }
 
@@ -774,7 +790,9 @@ function bindUi() {
       viewer._cursor();
     }
   });
+  window.addEventListener("pagehide", flushAutosave);
   window.addEventListener("beforeunload", (e) => {
+    flushAutosave();
     if (state.undo.length && snapshot() !== state.savedSnapshot) {
       // Work is autosaved, but warn so the session file is not forgotten.
       e.preventDefault();

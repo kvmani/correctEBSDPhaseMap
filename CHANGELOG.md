@@ -8,6 +8,12 @@ All notable changes are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- `tests/data/real/`: owner-supplied measured data (a Si + 3C-SiC area as an Oxford `.ctf`
+  crop and the matching OIM `.ang`) with an assumed annotation, and
+  `tests/test_real_data.py`, which pins reading, byte-identical round trips and corrections
+  for both formats.
+- README section *Working over several sittings*; the browser journey now continues a
+  loaded session (adds a region, saves again, reloads).
 - EDAX/TSL `.ang` input and output (SPECIFICATIONS.md §4a, R-ANG-1…5): `ang.py` reads the
   `#` header and data into the same `CtfFile` structure; the export rewrites only the
   right-aligned Phase field, keeps the `.ang` format and name `<stem>_phasecorrected.ang`.
@@ -17,6 +23,10 @@ All notable changes are listed here. The format follows
   Euler colours from radians.
 - `tests/test_ang.py`, `.ang` cases in `test_api.py`, `test_cli_and_imaging.py` and the
   browser journey (62 checks).
+
+### Fixed
+- The last edit before closing the page or opening another map could miss the browser
+  autosave (it was written 400 ms after the edit). It is now written at once.
 
 ### Changed
 - Editor buttons read *Open map…* and *Export corrected file*; the open dialog accepts

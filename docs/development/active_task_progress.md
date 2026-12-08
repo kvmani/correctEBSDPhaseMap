@@ -19,6 +19,23 @@ Template for a new entry:
 
 ---
 
+## 2026-12-08: Work over several sittings; real test data in the repository
+
+- **Owner / agent:** owner request, implemented by Claude Code.
+- **Finding:** multi-sitting work was already supported (session files: Save/Load, ids and
+  rules kept; per-file browser autosave). Gap found by a new browser check: autosave is
+  debounced 400 ms, so an edit made just before closing the page or opening another map
+  could be lost. Fixed with `flushAutosave()` on `pagehide` / `beforeunload`, before
+  opening another map, and on save. The check failed before the fix and passes after.
+- **Done:** e2e continuation checks (65 checks); README section; R-UI-15/16 wording;
+  `tests/data/real/` (owner-approved: `.ctf` crop + unchanged OIM `.ang` + assumed
+  session, provenance README) and `tests/test_real_data.py`; AGENTS.md exception for
+  owner-supplied test data.
+- **Evidence:** `python -m pytest`: 99 passed, 0 skipped. `ruff`: clean.
+- **Next step:** owner review.
+
+---
+
 ## 2026-12-08: EDAX/TSL `.ang` support, tested on the owner's real data
 
 - **Owner / agent:** owner request ("add the .ang reader and test on cropped data"),
@@ -30,7 +47,7 @@ Template for a new entry:
 - **Evidence:**
   - `python -m pytest`: 91 passed, 0 skipped (incl. browser journey, 62 checks).
     `ruff check src tests scripts`: clean.
-  - Real data (owner's, NOT committed, per §7 of AGENTS.md): a Si + 3C-SiC map, 292 × 248
+  - Real data (owner's, not committed at the time; a crop was added later with approval, see the entry above): a Si + 3C-SiC map, 292 × 248
     `.ctf`, and an OIM-cropped `.ang` of 76 × 83 rows (header says `NROWS: 84`, so 76
     cells are reported missing). Both read without error; unedited exports are
     byte-identical. The `.ang` crop's IQ equals the `.ctf` BC exactly at offset (26, 80),

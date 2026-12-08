@@ -54,8 +54,9 @@ def _info(args) -> int:
           f"{s['rows']} rows ({s['format']})")
     print(f"columns: {' '.join(s['columns'])}")
     print(f"  0  not indexed      {np.count_nonzero(measured == 0)}")
+    sym = "symmetry" if ctf.format == "ang" else "Laue"
     for p in ctf.phases:
-        print(f"  {p.id}  {p.name:<16} {np.count_nonzero(measured == p.id)}   a={p.lattice}  symmetry {p.laue_group}")
+        print(f"  {p.id}  {p.name:<16} {np.count_nonzero(measured == p.id)}   a={p.lattice}  {sym} {p.laue_group}")
     for w in s["warnings"]:
         print("warning:", w)
     return 0

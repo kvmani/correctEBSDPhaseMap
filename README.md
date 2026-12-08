@@ -106,6 +106,25 @@ the "chemistry".
 
 Press `?` in the app for the full list of shortcuts.
 
+### Working over several sittings
+
+A large map rarely gets annotated in one go. Two mechanisms keep the work:
+
+- **Session file (the durable record).** *Save session* (`Ctrl+S`) writes every region,
+  its name and phase, the overlap order and the rules to `<name>.phasefix.json`. Next time,
+  open the **original measured file** and use *Load session* (or drop the `.json` on the
+  page). Everything comes back as it was, region ids included; keep drawing and save again.
+  Loading can be undone. Keep the session next to the map file, and save under a new name
+  if you want to keep intermediate states.
+- **Browser autosave (the safety net).** Every change is also stored in this browser for
+  this file (identified by its SHA-256, not its name). Reopening the same file offers the
+  work back. It is written immediately when you close the page or open another map. It
+  stays in this browser only, so it does not replace the session file.
+
+Always continue on the original measured file, not on an exported `_phasecorrected` file:
+the export is the result, the session is the work. `ebsd-phasefix apply` recreates the
+export from the original file and the latest session at any time.
+
 ## Command line
 
 ```bash
@@ -147,12 +166,13 @@ python -m ruff check src tests scripts
 | --- | --- |
 | `tests/test_ctf.py` | Parsing and byte-identical round-trips: tab and space separators, CRLF and LF, rows in any order, missing grid cells, non-ASCII bytes, 3 phases. Only the Phase field of changed rows differs. Malformed files are refused with a reason. |
 | `tests/test_ang.py` | EDAX/TSL `.ang`: the simulated map written as OIM would must read as the same map, round-trip byte for byte, and change only the right-aligned Phase field (line lengths unchanged), with the same corrections as the `.ctf`. Hexagonal grids, duplicate or undefined phases, single-phase phase-0 files and malformed rows are refused. |
+| `tests/test_real_data.py` | Owner-supplied measured data (`tests/data/real/`): the same Si + SiC area as `.ctf` and as an OIM `.ang`. Both read as the same points (phases, IQ = BC, Euler angles, Fit = MAD), round-trip byte for byte, and give the same correction from an assumed session, changing only Phase fields. |
 | `tests/test_regions.py` | The pixel rule against an independent brute-force test on random concave and self-intersecting polygons. Overlap order, *measured* holes, unassigned regions, phase-0 and missing-cell rules, *outside all regions*. The ground truth is recovered exactly from correct polygons, both with full annotation and with the matrix shortcut. Session validation. |
 | `tests/test_js_parity.py` | Runs the browser's `raster.js` in Node: spans for 300 random polygons, and the whole corrected map, hash and per-region counts for a 115-region session. All must equal the Python results exactly. |
 | `tests/test_api.py` | Upload, phase bytes, image layers, pixel readout, export (checked against the ground truth), refusal on a browser/server mismatch, bad files and sessions. |
 | `tests/test_cli_and_imaging.py` | `demo` / `info` / `apply` end to end, overwrite and foreign-session refusal, IPF colours of `<001>`, `<101>` and `<111>`. |
 | `tests/test_docs_and_examples.py` | The session JSON schema; that the shipped example still equals the generator's output; that every path named in the documents exists; the workflow-figure script. |
-| `tests/test_browser_e2e.py` | Drives the real UI in Chromium (Playwright for Node). Covers every tool, corner editing, moving, nudging, undo and redo, the keyboard, overlap order, rules, display toggles, the reference image, save, export, autosave restore after reload, loading a session in a fresh profile, and opening, editing and exporting an `.ang` map. The exported file must equal the Python core's output byte for byte. Skipped if Node Playwright is missing. |
+| `tests/test_browser_e2e.py` | Drives the real UI in Chromium (Playwright for Node). Covers every tool, corner editing, moving, nudging, undo and redo, the keyboard, overlap order, rules, display toggles, the reference image, save, export, autosave restore after reload, loading a session in a fresh profile and continuing it (new region, saved again, autosave after reload), and opening, editing and exporting an `.ang` map. The exported file must equal the Python core's output byte for byte. Skipped if Node Playwright is missing. |
 
 Performance (1400 × 1000 points, 91 MB file): reading takes 2.4 s and writing 1 s. Redrawing
 while dragging a corner with 30 regions takes about 50 ms.

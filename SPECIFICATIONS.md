@@ -209,10 +209,13 @@ message naming both formats. Exports keep the input's format and extension.
 - **R-UI-15 (autosave).** The session is autosaved in the browser, keyed by the file's
   SHA-256. When the same file is reopened, the user is asked whether to restore it, and
   the restore can itself be undone. The user is warned before leaving with unsaved
-  changes.
-- **R-UI-16.** *Save session* (`Ctrl+S`) downloads `<stem>.phasefix.json`. *Load
-  session* (also by drag and drop) restores it, keeping region ids and names. Loading can
-  be undone.
+  changes. A pending autosave is written at once when the page is closed or another map
+  is opened, so the last edit is not lost.
+- **R-UI-16 (work over several sittings).** *Save session* (`Ctrl+S`) downloads
+  `<stem>.phasefix.json`. *Load session* (also by drag and drop) restores regions, names,
+  ids, order and rules exactly, so work can continue: new regions get new ids, and saving
+  again writes the earlier regions unchanged followed by the new ones. Loading can be
+  undone.
 - **R-UI-17.** *Export* (`Ctrl+E`):
   - warns about unassigned regions;
   - downloads `<stem>_phasecorrected.ctf`;
@@ -281,8 +284,8 @@ message naming both formats. Exports keep the input's format and extension.
 | R-REG-1 | `test_regions.py::test_rectangle_on_pixel_edges_covers_exactly_those_pixels`, `::test_pixel_centre_rule`, `::test_clipped_to_map_and_degenerate_polygons`, `::test_random_polygons_match_brute_force` |
 | R-REG-2, R-REG-3, R-RULE-1…3 | `test_regions.py::test_rules_order_measured_unassigned_and_unindexed`, `::test_unannotated_shortcut_recovers_ground_truth`; `test_browser_e2e.py` (overlap order, rules) |
 | R-SES-1…3 | `test_regions.py::test_invalid_sessions_are_refused`, `::test_sha_check_is_optional`, `test_docs_and_examples.py::test_schema_accepts_valid_and_rejects_invalid_sessions` |
-| R-ANG-1…5 | `test_ang.py` (all); `test_api.py::test_ang_upload_layers_pixel_and_export`, `::test_unknown_format_is_refused`; `test_cli_and_imaging.py::test_info_and_apply_on_ang`; `tests/browser/e2e.cjs` (open, draw and export an `.ang`) |
-| R-UI-1…18 | `tests/browser/e2e.cjs`: 62 checks covering every tool, corner and region editing, the keyboard, undo/redo, the region list, rules, display toggles, reference image, readout, save/load, export, autosave restore, an `.ang` map, and refusal of a non-map file |
+| R-ANG-1…5 | `test_ang.py` (all); `test_real_data.py` (owner's measured `.ctf` / `.ang` pair); `test_api.py::test_ang_upload_layers_pixel_and_export`, `::test_unknown_format_is_refused`; `test_cli_and_imaging.py::test_info_and_apply_on_ang`; `tests/browser/e2e.cjs` (open, draw and export an `.ang`) |
+| R-UI-1…18 | `tests/browser/e2e.cjs`: 65 checks covering every tool, corner and region editing, the keyboard, undo/redo, the region list, rules, display toggles, reference image, readout, save/load, continuing a loaded session in a later sitting, export, autosave restore, an `.ang` map, and refusal of a non-map file |
 | R-API-1…3 | `test_api.py` (all) |
 | R-CLI-1 | `test_cli_and_imaging.py::test_demo_info_apply` |
 | R-NF-1 | Manual benchmark recorded in `docs/development/active_task_progress.md` (not automated) |

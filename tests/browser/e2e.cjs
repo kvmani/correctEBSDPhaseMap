@@ -274,6 +274,36 @@ function check(name, cond, detail = "") {
   await dl2.saveAs(ctfPath2);
   check("second export is byte-identical", fs.readFileSync(ctfPath).equals(fs.readFileSync(ctfPath2)));
 
+  // --- continue the work in a later sitting: add a region to the loaded session and save again
+  {
+    const b2 = await p2.locator("canvas.viewer-canvas").boundingBox();
+    const v2 = await p2.evaluate(() => { const v = window.__phasefix.viewer; return { s: v.scale, ox: v.ox, oy: v.oy }; });
+    const at2 = (x, y) => [b2.x + v2.ox + x * v2.s, b2.y + v2.oy + y * v2.s];
+    await p2.keyboard.press("r");
+    await p2.mouse.move(...at2(200, 140));
+    await p2.mouse.down();
+    await p2.mouse.move(...at2(230, 170), { steps: 6 });
+    await p2.mouse.up();
+    await p2.waitForTimeout(60);
+    await p2.keyboard.press("1");
+    const [sessDl2] = await Promise.all([p2.waitForEvent("download"), p2.keyboard.press("Control+s")]);
+    const sessPath2 = path.join(outDir, "session_continued.json");
+    await sessDl2.saveAs(sessPath2);
+    const cont = JSON.parse(fs.readFileSync(sessPath2, "utf8"));
+    const first = JSON.parse(fs.readFileSync(sessPath, "utf8"));
+    const ids = cont.regions.map((r) => r.id);
+    check("continued session keeps earlier regions and adds the new one",
+      cont.regions.length === first.regions.length + 1 &&
+      JSON.stringify(cont.regions.slice(0, -1)) === JSON.stringify(first.regions) &&
+      new Set(ids).size === ids.length, JSON.stringify(ids));
+    check("continued session keeps the rules", JSON.stringify(cont.options) === JSON.stringify(first.options));
+    await p2.reload();
+    await p2.waitForFunction(() => window.__phasefix && window.__phasefix.state.corrected);
+    await p2.waitForTimeout(300);
+    const restored = await p2.evaluate(() => window.__phasefix.state.session.regions.length);
+    check("autosave of the continued work is offered back after reload", restored === cont.regions.length, restored);
+  }
+
   // --- an EDAX/TSL .ang map: open, draw a rectangle, export in the same format
   let angExport = null, angSession = null;
   if (angFile) {
