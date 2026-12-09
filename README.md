@@ -52,6 +52,14 @@ The same steps in the editor:
 
 ## Install and run
 
+**On a Windows computer without internet (beginners start here):** use the release zip
+`EBSD-Phase-Corrector-<version>-windows-offline.zip`. It contains its own Python and every
+dependency. Follow [GETTING_STARTED_WINDOWS.md](GETTING_STARTED_WINDOWS.md): extract, double-click
+`1_INSTALL.bat`, then `2_START_EDITOR.bat`. Maintainers build the zip with
+`python scripts/build_offline_bundle.py` (needs internet once).
+
+**With Python already installed:**
+
 ```bash
 python -m pip install -r requirements.txt          # numpy, pillow, fastapi, uvicorn, python-multipart
 PYTHONPATH=src python -m ebsd_phasefix serve my_map.ctf
@@ -187,6 +195,7 @@ while dragging a corner with 30 regions takes about 50 ms.
 | [docs/session.schema.json](docs/session.schema.json) | JSON Schema of session files |
 | [docs/development/active_task_progress.md](docs/development/active_task_progress.md) | Progress ledger |
 | [CHANGELOG.md](CHANGELOG.md) | Changes per version |
+| [GETTING_STARTED_WINDOWS.md](GETTING_STARTED_WINDOWS.md) | Beginner guide: offline install on Windows and the whole workflow, with screenshots |
 
 ## Layout
 
@@ -204,6 +213,10 @@ src/ebsd_phasefix/
     static/js/raster.js   pixel rule, mirrored from regions.py
     static/js/viewer.js   canvas, pan/zoom and region tools (adapted from OnlineAnnotator)
     static/js/main.js     panels, phase menu, undo/redo, autosave, export
+1_INSTALL.bat, 2_START_EDITOR.bat   Windows offline install / start (release zip)
+requirements-lock.txt               exact versions shipped in the release zip
+scripts/build_offline_bundle.py     builds the offline Windows zip
+scripts/make_guide_figures.py       retakes the annotated screenshots in docs/guide/
 ```
 
 ## Limits

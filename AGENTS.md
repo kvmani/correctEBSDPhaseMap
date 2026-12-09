@@ -79,6 +79,11 @@ every test passes.
 | `src/ebsd_phasefix/web/static/js/viewer.js` | Canvas, pan/zoom, drawing and editing tools |
 | `src/ebsd_phasefix/web/static/js/main.js` | State, undo/redo, panels, phase menu, autosave, save/load, export |
 | `scripts/make_workflow_figure.py` | Regenerates `docs/workflow.png` and the example annotation |
+| `scripts/make_guide_figures.py`, `scripts/guide/capture.cjs` | Retake and annotate the beginner-guide screenshots in `docs/guide/` |
+| `scripts/build_offline_bundle.py` | Builds the offline Windows release zip (private Python + pinned wheels) |
+| `1_INSTALL.bat`, `2_START_EDITOR.bat`, `START_HERE.txt` | Windows offline install and start (shipped in the release zip; CRLF via `.gitattributes`) |
+| `requirements-lock.txt` | Exact dependency versions shipped in the release zip |
+| `GETTING_STARTED_WINDOWS.md` | Beginner guide (install, workflow, troubleshooting) |
 | `examples/` | The default simulated map and its sessions (generated; see §6) |
 | `tests/` | See §5 |
 | `tests/data/real/` | Owner-supplied measured data (a Si + SiC crop as `.ctf` and `.ang`), with provenance in its `README.md` |
@@ -107,6 +112,7 @@ the test is skipped, and you must say so when you report the work.
 | `app.py`, `cli.py`, `imaging.py` | `tests/test_api.py`, `tests/test_cli_and_imaging.py` |
 | `demo.py` | the whole suite, then regenerate the examples (§6) |
 | any document | `tests/test_docs_and_examples.py` (checks that every path a document names exists) |
+| release files (`*.bat`, lock, guide) | `tests/test_docs_and_examples.py`; rebuild the zip with `scripts/build_offline_bundle.py` and test it on Windows |
 
 Run the whole suite before any release, and whenever you are unsure.
 
@@ -130,6 +136,10 @@ Rules for tests:
   generator. Regenerate both sets in the same commit as any `demo.py` change.
 - The screenshots `docs/measured.png`, `docs/corrected.png` and `docs/workflow_ui.png` are
   taken from the real editor with Playwright. Retake them when the UI changes visibly.
+- `docs/guide/*.png` come from `python scripts/make_guide_figures.py` (needs Node.js with
+  Playwright). Retake them when the UI changes visibly, and keep the callouts in step.
+- The release zip is never committed: `python scripts/build_offline_bundle.py` writes it to
+  `dist/`. When you change a dependency, update `requirements-lock.txt` in the same commit.
 
 ## 7. Conventions
 

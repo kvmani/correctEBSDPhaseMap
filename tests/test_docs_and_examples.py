@@ -75,3 +75,48 @@ def test_workflow_figure_script(tmp_path):
     # The script's session equals the shipped example annotation (the figure is reproducible).
     shipped = json.loads((EXAMPLES / "simulated_two_fcc.annotation.phasefix.json").read_text())
     assert json.loads(sess.read_text()) == shipped
+
+
+def test_beginner_guide_images_and_paths_exist():
+    """GETTING_STARTED_WINDOWS.md: every image and every Windows path it names must exist."""
+    text = (ROOT / "GETTING_STARTED_WINDOWS.md").read_text(encoding="utf-8")
+    images = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", text)
+    assert len(images) >= 14
+    win_paths = re.findall(r"`((?:tests|docs|src|offline)\\[\w\\.-]+)`", text)
+    paths = images + [p.replace("\\", "/") for p in win_paths if not p.startswith("offline")]
+    missing = sorted(p for p in paths if not (ROOT / p).exists())
+    assert not missing, missing
+    for name in ("1_INSTALL.bat", "2_START_EDITOR.bat", "requirements-lock.txt", "README.md"):
+        assert name in text and (ROOT / name).exists()
+
+
+def test_release_files():
+    """The offline Windows release: scripts, lock file and version numbers agree (R-DIST-1)."""
+    from ebsd_phasefix import __version__
+
+    try:
+        from packaging.requirements import Requirement
+    except ImportError:
+        from pip._vendor.packaging.requirements import Requirement
+    pins = {}
+    for line in (ROOT / "requirements-lock.txt").read_text().splitlines():
+        if line.strip() and not line.startswith("#"):
+            name, ver = line.strip().split("==")
+            pins[re.sub(r"[-_.]+", "-", name).lower()] = ver
+    for line in (ROOT / "requirements.txt").read_text().splitlines():
+        if line.strip() and not line.startswith("#"):
+            req = Requirement(line)
+            key = re.sub(r"[-_.]+", "-", req.name).lower()
+            assert key in pins and req.specifier.contains(pins[key]), f"{line} not satisfied by the lock"
+    assert "colorama" in pins  # click needs it on Windows
+    for bat in ("1_INSTALL.bat", "2_START_EDITOR.bat"):
+        text = (ROOT / bat).read_text()
+        assert "--no-index" in text or bat.startswith("2_")
+        for rel in re.findall(r'%~dp0([\w\\.-]+)', text):
+            if not rel.startswith("offline"):  # offline\ exists only in the release zip
+                assert (ROOT / rel.replace("\\", "/")).exists(), f"{bat} names {rel}"
+    attrs = (ROOT / ".gitattributes").read_text()
+    assert "*.bat text eol=crlf" in attrs  # cmd.exe needs CRLF line endings
+    for doc in ("START_HERE.txt", "GETTING_STARTED_WINDOWS.md"):
+        assert f"{__version__}" in (ROOT / doc).read_text(), f"{doc} names another version"
+    assert f"## [{__version__}]" in (ROOT / "CHANGELOG.md").read_text()

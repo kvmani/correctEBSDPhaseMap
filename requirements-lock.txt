@@ -1,0 +1,20 @@
+# Exact versions tested for release 0.2.0 (python -m pytest: 99 passed with these).
+# Used by 1_INSTALL.bat and scripts/build_offline_bundle.py. colorama is needed by click on Windows.
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+click==8.5.1
+colorama==0.4.6
+fastapi==0.166.0
+h11==0.16.0
+idna==3.21
+numpy==2.5.5
+opentelemetry-api==1.46.1
+pillow==13.0.0
+pydantic==2.14.4
+pydantic-core==2.50.5
+python-multipart==0.0.34
+starlette==1.10.0
+typing-extensions==4.16.0
+typing-inspection==0.4.5
+uvicorn==0.56.0

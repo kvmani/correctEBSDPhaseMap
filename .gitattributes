@@ -1,0 +1,4 @@
+*.bat text eol=crlf
+*.ctf -text
+*.ang -text
+*.txt text eol=crlf

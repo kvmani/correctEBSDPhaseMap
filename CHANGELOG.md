@@ -7,7 +7,24 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+_Nothing yet._
+
+## [0.2.0] - 2026-12-09
+
 ### Added
+- Offline Windows release (SPECIFICATIONS.md R-DIST-1): `1_INSTALL.bat` installs the pinned
+  wheels from the zip into a private Python with no internet; `2_START_EDITOR.bat` opens the
+  editor (drag a map file onto it to open that map). `requirements-lock.txt` pins every
+  dependency; `scripts/build_offline_bundle.py` builds
+  `EBSD-Phase-Corrector-<version>-windows-offline.zip` (Python 3.13 + Windows wheels) and
+  checks the dependency closure for Windows.
+- Beginner guide `GETTING_STARTED_WINDOWS.md` and `START_HERE.txt` (R-DIST-2): install, start,
+  the whole workflow on the practice file with annotated screenshots in `docs/guide/`, a
+  troubleshooting table and ready-made questions for an AI helper.
+- `scripts/make_guide_figures.py` and `scripts/guide/capture.cjs` retake and annotate the
+  guide screenshots from the real editor.
+- `.gitattributes`: `.bat`/`.txt` files keep Windows line endings; map files are never
+  converted.
 - `tests/data/real/`: owner-supplied measured data (a Si + 3C-SiC area as an Oxford `.ctf`
   crop, with X/Y shifted to start at 0, and the matching OIM `.ang`) with an assumed annotation, and
   `tests/test_real_data.py`, which pins reading, byte-identical round trips and corrections

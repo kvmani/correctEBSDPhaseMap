@@ -1,0 +1,15 @@
+EBSD Phase Corrector 0.2.0 - START HERE
+=======================================
+
+1. Extract this whole zip (right-click the zip > Extract All...), e.g. to C:\EBSD
+2. In the extracted folder, double-click 1_INSTALL.bat (once). Wait for SUCCESS.
+3. Double-click 2_START_EDITOR.bat (every time). The editor opens in your browser.
+   Keep the black window open while you work.
+
+No internet and no administrator rights are needed.
+
+The full step-by-step guide with pictures is GETTING_STARTED_WINDOWS.md
+(pictures in docs\guide), and the slides your supervisor sent you.
+Practice file: tests\data\real\si_sic_crop.ctf
+
+If you are stuck: see Part D of GETTING_STARTED_WINDOWS.md.

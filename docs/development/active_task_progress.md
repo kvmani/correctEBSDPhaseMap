@@ -19,6 +19,25 @@ Template for a new entry:
 
 ---
 
+## 2026-12-09: Release 0.2.0, offline Windows bundle and beginner guide
+
+- **Done:**
+  - `1_INSTALL.bat` / `2_START_EDITOR.bat` / `START_HERE.txt`: install from bundled wheels into
+    a private Python (no internet, no admin rights), start the editor.
+  - `requirements-lock.txt` (exact versions; the full suite passes with them).
+  - `scripts/build_offline_bundle.py`: `git archive` + Python 3.13.17 (NuGet "python"
+    package, a full CPython; python.org was unreachable from the build machine) + win_amd64
+    wheels, with a Windows-marker dependency closure check. Output in `dist/` (not committed).
+  - `GETTING_STARTED_WINDOWS.md` with 14 annotated images in `docs/guide/`
+    (`scripts/make_guide_figures.py`, taken from the real editor on the practice crop).
+  - `.gitattributes` (CRLF for `.bat`/`.txt`, map files binary), R-DIST-1/2, version 0.2.0.
+  - Tests: `test_release_files`, `test_beginner_guide_images_and_paths_exist`.
+- **Evidence:** see the commit message; the install procedure (`pip install --no-index
+  --find-links` + `info` + serve) was run on Linux with Linux wheels.
+- **Not verified:** the `.bat` files have not been run on a real Windows machine (no Windows
+  here). First student install is the real test; collect any error text.
+- **Next step:** feedback from the first Windows install; then SPECIFICATIONS.md §10.
+
 ## 2026-12-08: Work over several sittings; real test data in the repository
 
 - **Owner / agent:** owner request, implemented by Claude Code.
